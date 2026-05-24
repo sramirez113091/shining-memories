@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shining Memories — Gestión de Costos</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --cream: #FFF8F0;
+  --light: #F5E6D3;
+  --amber: #D4A76A;
+  --brown: #7A5230;
+  --brown-dark: #5C3A1E;
+  --dark: #3D2B1F;
+  --flame: #C1440E;
+  --gold: #C4992A;
+  --green: #4A7C59;
+  --green-light: #E8F5E9;
+  --red: #9B2335;
+  --red-light: #FDEAEA;
+  --blue: #3B82F6;
+  --blue-light: #EFF6FF;
+  --shadow: rgba(61,43,31,.08);
+  --shadow-md: rgba(61,43,31,.12);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --transition: all .2s ease;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', -apple-system, sans-serif;
+  background: #F3EDE4;
+  color: var(--dark);
+  min-height: 100vh;
+  display: flex;
+}
+
+/* SIDEBAR */
+.sidebar {
+  width: 260px;
+  background: linear-gradient(180deg, var(--brown-dark) 0%, var(--brown) 100%);
+  color: #fff;
+  min-height: 100vh;
+  position: fixed;
+  left: 0; top: 0;
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+  transition: transform .3s ease;
+}
+.sidebar-brand {
+  padding: 24px 20px;
+  border-bottom: 1px solid rgba(255,255,255,.1);
+}
+.sidebar-brand h1 { font-size: 1.15rem; font-weight: 800; letter-spacing: .5px; }
+.sidebar-brand p { font-size: .72rem; opacity: .6; margin-top: 4px; font-weight: 500; }
+.sidebar-nav { flex: 1; padding: 12px 10px; }
+.nav-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 14px; border-radius: var(--radius-sm);
+  cursor: pointer; font-size: .85rem; font-weight: 500;
+  color: rgba(255,255,255,.7); transition: var(--transition);
+  margin-bottom: 2px; border: none; background: none; width: 100%; text-align: left;
+}
+.nav-item:hover { background: rgba(255,255,255,.1); color: #fff; }
+.nav-item.active { background: rgba(255,255,255,.15); color: #fff; font-weight: 700; }
+.nav-item svg { width: 20px; height: 20px; flex-shrink: 0; }
+.nav-section {
+  font-size: .68rem; text-transform: uppercase; letter-spacing: 1.2px;
+  color: rgba(255,255,255,.35); padding: 16px 14px 6px; font-weight: 700;
+}
+.sidebar-footer {
+  padding: 16px 20px;
+  border-top: 1px solid rgba(255,255,255,.1);
+  font-size: .7rem; opacity: .4;
+}
+
+/* MAIN CONTENT */
+.main-content {
+  margin-left: 260px;
+  flex: 1;
+  min-height: 100vh;
+  padding: 0;
+}
+.topbar {
+  background: #fff;
+  padding: 16px 32px;
+  border-bottom: 1px solid var(--light);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+.topbar h2 { font-size: 1.2rem; font-weight: 700; color: var(--dark); }
+.topbar-actions { display: flex; gap: 8px; align-items: center; }
+.page-content { padding: 28px 32px; }
+
+/* CARDS */
+.card {
+  background: #fff;
+  border-radius: var(--radius);
+  box-shadow: 0 1px 4px var(--shadow);
+  overflow: hidden;
+}
+.card-header {
+  padding: 18px 22px;
+  border-bottom: 1px solid #f0e8dd;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.card-header h3 { font-size: .95rem; font-weight: 700; color: var(--brown); }
+.card-body { padding: 20px 22px; }
+
+/* STAT CARDS */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.stat-card {
+  background: #fff;
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: 0 1px 4px var(--shadow);
+  border-left: 4px solid var(--amber);
+}
+.stat-card.green { border-left-color: var(--green); }
+.stat-card.flame { border-left-color: var(--flame); }
+.stat-card.blue { border-left-color: var(--blue); }
+.stat-card .stat-label {
+  font-size: .72rem; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .5px; color: #999; margin-bottom: 6px;
+}
+.stat-card .stat-value {
+  font-size: 1.5rem; font-weight: 800; color: var(--dark);
+}
+.stat-card .stat-sub {
+  font-size: .75rem; color: #aaa; margin-top: 4px;
+}
+
+/* TABLES */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+thead th {
+  padding: 10px 14px; text-align: left; font-weight: 700; font-size: .75rem;
+  text-transform: uppercase; letter-spacing: .5px;
+  color: var(--brown); background: #FDFAF6; border-bottom: 2px solid var(--light);
+  white-space: nowrap;
+}
+tbody td {
+  padding: 10px 14px; border-bottom: 1px solid #f5f0eb; vertical-align: middle;
+}
+tbody tr { transition: background .15s; }
+tbody tr:hover { background: #FFF8F0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.money { font-weight: 600; }
+
+/* BADGES */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 10px; border-radius: 20px;
+  font-size: .72rem; font-weight: 600;
+}
+.badge-vela { background: #FFF3E0; color: #E65100; }
+.badge-bouquet { background: var(--green-light); color: #2E7D32; }
+
+/* BUTTONS */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 18px; border-radius: var(--radius-sm);
+  font-size: .84rem; font-weight: 600; cursor: pointer;
+  border: none; transition: var(--transition);
+}
+.btn-primary {
+  background: var(--brown); color: #fff;
+}
+.btn-primary:hover { background: var(--brown-dark); }
+.btn-secondary {
+  background: var(--light); color: var(--brown);
+}
+.btn-secondary:hover { background: var(--amber); color: #fff; }
+.btn-danger {
+  background: var(--red-light); color: var(--red);
+}
+.btn-danger:hover { background: var(--red); color: #fff; }
+.btn-sm { padding: 6px 12px; font-size: .78rem; }
+.btn-icon {
+  width: 32px; height: 32px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 8px; border: 1px solid var(--light); background: #fff;
+  color: var(--brown); cursor: pointer; transition: var(--transition);
+}
+.btn-icon:hover { background: var(--light); }
+.btn-icon.danger:hover { background: var(--red-light); color: var(--red); }
+
+/* FORMS */
+.form-group { display: flex; flex-direction: column; gap: 5px; }
+.form-group label {
+  font-size: .78rem; font-weight: 600; color: var(--brown);
+}
+.form-input, .form-select {
+  border: 1.5px solid #e0d5c8;
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font-size: .88rem;
+  color: var(--dark);
+  background: #fff;
+  outline: none;
+  transition: border .2s;
+  font-family: inherit;
+  width: 100%;
+}
+.form-input:focus, .form-select:focus {
+  border-color: var(--brown);
+  box-shadow: 0 0 0 3px rgba(122,82,48,.1);
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+.form-grid-2 { grid-template-columns: 1fr 1fr; }
+.form-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+/* MODAL */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.4);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 200;
+  animation: fadeIn .2s;
+}
+.modal {
+  background: #fff;
+  border-radius: 16px;
+  width: 90%;
+  max-width: 600px;
+  max-height: 85vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,.2);
+  animation: slideUp .25s ease;
+}
+.modal-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--light);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-header h3 { font-size: 1.05rem; font-weight: 700; color: var(--dark); }
+.modal-body { padding: 24px; }
+.modal-footer {
+  padding: 16px 24px;
+  border-top: 1px solid var(--light);
+  display: flex; gap: 10px; justify-content: flex-end;
+}
+@keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+@keyframes slideUp { from { transform: translateY(20px); opacity:0; } to { transform: translateY(0); opacity:1; } }
+
+/* FILTERS */
+.filter-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.filter-btn {
+  padding: 6px 14px; border-radius: 20px; border: 1.5px solid var(--light);
+  background: #fff; color: var(--brown); font-size: .78rem; font-weight: 600;
+  cursor: pointer; transition: var(--transition);
+}
+.filter-btn:hover { border-color: var(--amber); }
+.filter-btn.active { background: var(--brown); color: #fff; border-color: var(--brown); }
+
+/* CHART CONTAINER */
+.chart-container { position: relative; width: 100%; }
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+/* RESULT BOX */
+.result-box {
+  background: linear-gradient(135deg, #FFFCF7, #FFF3E0);
+  border: 2px solid var(--amber);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+.result-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 0; border-bottom: 1px dashed #E8D5B0;
+  font-size: .88rem;
+}
+.result-row:last-child { border-bottom: none; }
+.result-row.total { font-weight: 700; font-size: .95rem; }
+
+/* PRICE CARDS */
+.price-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.price-card {
+  background: #fff; border-radius: 10px; padding: 16px; text-align: center;
+  box-shadow: 0 1px 6px var(--shadow); border: 1.5px solid var(--light);
+}
+.price-card .pct { font-size: .72rem; color: #888; font-weight: 600; }
+.price-card .pval { font-size: 1.3rem; font-weight: 800; color: var(--green); margin: 4px 0; }
+.price-card .plbl { font-size: .7rem; color: #aaa; }
+
+/* CF GRID */
+.cf-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;
+}
+.cf-card { background: #FDFAF6; border-radius: var(--radius); padding: 18px; }
+.cf-card h4 { font-size: .85rem; font-weight: 700; color: var(--brown); margin-bottom: 14px; }
+.cf-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px;
+}
+.cf-row label { font-size: .82rem; color: var(--dark); flex: 1; }
+.cf-row input {
+  width: 130px; border: 1.5px solid #e0d5c8; border-radius: 6px;
+  padding: 6px 10px; font-size: .85rem; text-align: right; color: var(--dark);
+  font-family: inherit; outline: none;
+}
+.cf-row input:focus { border-color: var(--brown); }
+.cf-total {
+  background: var(--brown); color: #fff; border-radius: 8px; padding: 12px 16px;
+  display: flex; justify-content: space-between; font-weight: 700; font-size: .88rem;
+  margin-top: 12px;
+}
+
+/* SLIDER */
+input[type="range"] {
+  -webkit-appearance: none; height: 6px; border-radius: 3px;
+  background: var(--light); outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 18px; height: 18px;
+  border-radius: 50%; background: var(--brown); cursor: pointer;
+  border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2);
+}
+
+/* EMPTY STATE */
+.empty-state {
+  text-align: center; padding: 48px 24px; color: #bbb;
+}
+.empty-state svg { width: 48px; height: 48px; margin-bottom: 12px; opacity: .4; }
+.empty-state p { font-size: .9rem; }
+
+/* TOAST */
+.toast {
+  position: fixed; bottom: 24px; right: 24px;
+  background: var(--dark); color: #fff; padding: 14px 22px;
+  border-radius: var(--radius); font-size: .85rem; font-weight: 500;
+  box-shadow: 0 8px 24px rgba(0,0,0,.2);
+  animation: slideUp .3s ease; z-index: 300;
+  display: flex; align-items: center; gap: 10px;
+}
+.toast.success { background: var(--green); }
+.toast.error { background: var(--red); }
+
+/* RESPONSIVE */
+.mobile-toggle {
+  display: none; background: none; border: none; color: var(--dark);
+  cursor: pointer; padding: 8px;
+}
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .main-content { margin-left: 0; }
+  .mobile-toggle { display: block; }
+  .charts-grid { grid-template-columns: 1fr; }
+  .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
+  .topbar { padding: 12px 16px; }
+  .page-content { padding: 16px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 480px) {
+  .stats-grid { grid-template-columns: 1fr; }
+}
+
+/* UTIL */
+.text-green { color: var(--green); }
+.text-flame { color: var(--flame); }
+.text-brown { color: var(--brown); }
+.text-muted { color: #999; font-size: .78rem; }
+.mt-1 { margin-top: 8px; }
+.mt-2 { margin-top: 16px; }
+.mt-3 { margin-top: 24px; }
+.mb-2 { margin-bottom: 16px; }
+.mb-3 { margin-bottom: 24px; }
+.gap-2 { gap: 16px; }
+.flex { display: flex; }
+.flex-wrap { flex-wrap: wrap; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.grid { display: grid; }
+.w-full { width: 100%; }
+.font-bold { font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback, useMemo } = React;
+
+// ═══════════════════════════════════════════
+// DATA DEFAULTS
+// ═══════════════════════════════════════════
+const DEFAULT_CERAS = [
+  { id: 1, nombre: 'VASO', precio_gramo: 19 },
+  { id: 2, nombre: 'MOLDE', precio_gramo: 22 },
+  { id: 3, nombre: 'GEL', precio_gramo: 26 },
+  { id: 4, nombre: 'ARKOCENSE', precio_gramo: 27 },
+];
+
+const DEFAULT_FRAGANCIAS = [
+  { id: 1, nombre: 'DURAZNO TRADICIONAL', precio_gramo: 173.33 },
+  { id: 2, nombre: 'MANDARINA TRADICIONAL', precio_gramo: 200.00 },
+  { id: 3, nombre: 'DULCE MOMENTO LINEA VERDE', precio_gramo: 190.00 },
+  { id: 4, nombre: 'MARACUYA LINEA VERDE', precio_gramo: 162.40 },
+  { id: 5, nombre: 'BERRYLAND LINEA VERDE', precio_gramo: 223.33 },
+  { id: 6, nombre: 'MANZANA VERDE TRADICIONAL', precio_gramo: 190.00 },
+  { id: 7, nombre: 'SANDALO TRADICIONAL', precio_gramo: 223.33 },
+  { id: 8, nombre: 'ALGODÓN LINEA VERDE', precio_gramo: 226.67 },
+  { id: 9, nombre: 'LAVANDA TRADICIONAL', precio_gramo: 173.33 },
+];
+
+const DEFAULT_ENVASES = [
+  { id: 1, nombre: 'SIN EMPAQUE', precio: 0 },
+  { id: 2, nombre: 'CAJA NAVIDAD', precio: 7000 },
+  { id: 3, nombre: 'TAPA CORCHO P', precio: 2800 },
+  { id: 4, nombre: 'ENVASE CUADRADO', precio: 1400 },
+  { id: 5, nombre: 'ENVASE HOJALATA ESTAMPADA', precio: 7800 },
+  { id: 6, nombre: 'CAJA DE VIRGEN', precio: 2000 },
+  { id: 7, nombre: 'CAJA DE OSO PEQUEÑO', precio: 1500 },
+  { id: 8, nombre: 'CAJA DE ELEFANTE', precio: 2000 },
+  { id: 9, nombre: 'CAJA OSO CORAZON', precio: 2000 },
+  { id: 10, nombre: 'BURBUJA', precio: 4000 },
+  { id: 11, nombre: 'BOLSA TUL', precio: 1200 },
+  { id: 12, nombre: 'ENVASE HERMETICO', precio: 2300 },
+  { id: 13, nombre: 'CAJA REDONDA', precio: 10500 },
+  { id: 14, nombre: 'ENVASE NEGRO Y BLANCO TAPA BAMBÚ', precio: 9500 },
+  { id: 15, nombre: 'CAJA FLOR', precio: 1900 },
+  { id: 16, nombre: 'EMPAQUE URNA', precio: 16000 },
+];
+
+const DEFAULT_MOLDES = [
+  { id: 1, nombre: 'Sin Molde', valor: 0 },
+  { id: 2, nombre: 'Molde oso', valor: 125 },
+  { id: 3, nombre: 'Molde osito cinta', valor: 150 },
+  { id: 4, nombre: 'Molde osito corazón', valor: 150 },
+  { id: 5, nombre: 'Buquet', valor: 233.33 },
+  { id: 6, nombre: 'Molde flor', valor: 40 },
+  { id: 7, nombre: 'Molde Rosa', valor: 116.67 },
+  { id: 8, nombre: 'Molde corazón', valor: 46.67 },
+  { id: 9, nombre: 'Molde panqueques', valor: 51.67 },
+  { id: 10, nombre: 'Oso teddy grande', valor: 150 },
+  { id: 11, nombre: 'Molde cubo corazón', valor: 83.33 },
+  { id: 12, nombre: 'Molde velas deseos navidad', valor: 283.33 },
+  { id: 13, nombre: 'Molde corazón textura pequeño', valor: 220 },
+  { id: 14, nombre: 'Molde margarita', valor: 150 },
+  { id: 15, nombre: 'Molde postre', valor: 40 },
+  { id: 16, nombre: 'Molde peonía', valor: 93.33 },
+  { id: 17, nombre: 'Molde figuritas caballo de madera', valor: 46.67 },
+  { id: 18, nombre: 'Molde conejo y oso', valor: 30 },
+  { id: 19, nombre: 'Virgen con rosario', valor: 150 },
+  { id: 20, nombre: 'Molde flor de cerezo', valor: 60 },
+  { id: 21, nombre: 'Molde tulipán', valor: 83.33 },
+  { id: 22, nombre: 'Molde lego 11,5cm', valor: 36.33 },
+  { id: 23, nombre: 'Molde virgen con bebé', valor: 183.33 },
+  { id: 24, nombre: 'Molde virgen guadalupe con rosario', valor: 130 },
+  { id: 25, nombre: 'Molde virgen corazón de jesús', valor: 233.33 },
+  { id: 26, nombre: 'Molde virgen con corona y niño', valor: 183.33 },
+  { id: 27, nombre: 'Molde lego 16,5cm', valor: 36.33 },
+];
+
+const DEFAULT_PRODUCTOS = [
+  { id: 1, nombre: 'Vela Navideña', tipo: 'vela', cv: 23616.93, cf: 4557.34 },
+  { id: 2, nombre: 'Vela Cupcake', tipo: 'vela', cv: 4866.07, cf: 4557.34 },
+  { id: 3, nombre: 'Bouquet Vela', tipo: 'vela', cv: 16245.87, cf: 7366.87 },
+  { id: 4, nombre: 'Vela Masaje', tipo: 'vela', cv: 9240.53, cf: 4557.34 },
+  { id: 6, nombre: 'Osito Cinta', tipo: 'vela', cv: 5822.67, cf: 10878.77 },
+  { id: 8, nombre: 'Recordatorio', tipo: 'vela', cv: 4544.00, cf: 10878.77 },
+  { id: 9, nombre: 'Peonía', tipo: 'vela', cv: 5669.33, cf: 5610.91 },
+  { id: 10, nombre: 'Vela Cubo Corazón', tipo: 'vela', cv: 8051.47, cf: 21414.48 },
+  { id: 11, nombre: 'Margaritas (vela)', tipo: 'vela', cv: 3623.87, cf: 2450.20 },
+  { id: 13, nombre: 'Virgen Urna', tipo: 'vela', cv: 20647.60, cf: 7366.87 },
+  { id: 17, nombre: 'Vela Elegante con Peonía', tipo: 'vela', cv: 15204.47, cf: 7366.87 },
+  { id: 18, nombre: 'Virgen en Caja', tipo: 'vela', cv: 6145.47, cf: 7366.87 },
+  { id: 19, nombre: 'Mujer', tipo: 'vela', cv: 4697.60, cf: 7366.87 },
+  { id: 20, nombre: 'Virgen con Bebé', tipo: 'vela', cv: 7279.73, cf: 10878.77 },
+  { id: 101, nombre: 'Margarita Sencilla', tipo: 'bouquet', cv: 1580.33, cf: 884.92 },
+  { id: 102, nombre: 'Margarita con Empaque', tipo: 'bouquet', cv: 2758.33, cf: 884.92 },
+  { id: 103, nombre: 'Buquet con Oso', tipo: 'bouquet', cv: 5586.18, cf: 7849.21 },
+  { id: 104, nombre: 'Buquet Flores Solas', tipo: 'bouquet', cv: 15784.36, cf: 7849.21 },
+];
+
+const DEFAULT_CF = {
+  transporte: 50000, arriendo: 500000, servicios: 70000,
+  salario: 2300000, publicidad: 30000, otros: 0,
+  cameo: 1500000, impresora: 470000, utensilios: 500000,
+  dias: 20, horas: 7,
+};
+
+// ═══════════════════════════════════════════
+// STORAGE HELPERS
+// ═══════════════════════════════════════════
+const STORAGE_KEY = 'shining_memories_app_v2';
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return null;
+}
+
+function saveData(data) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════
+// UTILITY FUNCTIONS
+// ═══════════════════════════════════════════
+const fmt = (n) => {
+  if (typeof n !== 'number' || !isFinite(n)) return '—';
+  return '$' + Math.round(n).toLocaleString('es-CO');
+};
+
+const fmtNum = (n) => {
+  if (typeof n !== 'number' || !isFinite(n)) return '—';
+  return Math.round(n).toLocaleString('es-CO');
+};
+
+function nextId(arr) {
+  return arr.length > 0 ? Math.max(...arr.map(i => i.id)) + 1 : 1;
+}
+
+function getCostoHora(cf) {
+  const total = cf.transporte + cf.arriendo + cf.servicios + cf.salario + cf.publicidad + cf.otros;
+  const horasMes = cf.dias * cf.horas;
+  return total / horasMes;
+}
+
+function getDeprHora(cf) {
+  const dep = (v) => (v / 24 * 0.1 / 60);
+  return (dep(cf.cameo) + dep(cf.impresora) + dep(cf.utensilios)) * 2;
+}
+
+// ═══════════════════════════════════════════
+// ICONS (inline SVG components)
+// ═══════════════════════════════════════════
+const Icon = ({ name, size = 20 }) => {
+  const icons = {
+    dashboard: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>,
+    box: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>,
+    calculator: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8" y2="10.01"/><line x1="12" y1="10" x2="12" y2="10.01"/><line x1="16" y1="10" x2="16" y2="10.01"/><line x1="8" y1="14" x2="8" y2="14.01"/><line x1="12" y1="14" x2="12" y2="14.01"/><line x1="16" y1="14" x2="16" y2="14.01"/><line x1="8" y1="18" x2="16" y2="18"/></svg>,
+    settings: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
+    chart: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>,
+    layers: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>,
+    plus: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+    edit: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
+    trash: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>,
+    x: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+    menu: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>,
+    check: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
+    save: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>,
+    refresh: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
+  };
+  return icons[name] || null;
+};
+
+// ═══════════════════════════════════════════
+// TOAST COMPONENT
+// ═══════════════════════════════════════════
+function Toast({ message, type, onClose }) {
+  useEffect(() => {
+    const t = setTimeout(onClose, 3000);
+    return () => clearTimeout(t);
+  }, []);
+  return <div className={`toast ${type}`}>{type === 'success' ? '✓' : '!'} {message}</div>;
+}
+
+// ═══════════════════════════════════════════
+// MODAL COMPONENT
+// ═══════════════════════════════════════════
+function Modal({ title, onClose, children, footer }) {
+  return (
+    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <div className="modal-header">
+          <h3>{title}</h3>
+          <button className="btn-icon" onClick={onClose}><Icon name="x" size={18}/></button>
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-footer">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// CHART COMPONENT (wrapper for Chart.js)
+// ═══════════════════════════════════════════
+function ChartCanvas({ type, data, options, height = 280 }) {
+  const canvasRef = useRef(null);
+  const chartRef = useRef(null);
+
+  useEffect(() => {
+    if (chartRef.current) chartRef.current.destroy();
+    const ctx = canvasRef.current.getContext('2d');
+    chartRef.current = new Chart(ctx, { type, data, options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { font: { family: 'Inter', size: 11 } } } },
+      ...options
+    }});
+    return () => { if (chartRef.current) chartRef.current.destroy(); };
+  }, [type, data, options]);
+
+  return <div className="chart-container" style={{height}}><canvas ref={canvasRef}/></div>;
+}
+
+// ═══════════════════════════════════════════
+// DASHBOARD PAGE
+// ═══════════════════════════════════════════
+function DashboardPage({ productos, costosFijos }) {
+  const velas = productos.filter(p => p.tipo === 'vela');
+  const bouquets = productos.filter(p => p.tipo === 'bouquet');
+  const avgCdV = productos.reduce((s,p) => s + p.cv + p.cf, 0) / (productos.length || 1);
+  const avgPV50 = productos.reduce((s,p) => s + (p.cv + p.cf) / (1 - 0.5), 0) / (productos.length || 1);
+
+  const barData = {
+    labels: productos.map(p => p.nombre.length > 14 ? p.nombre.substring(0,14)+'...' : p.nombre),
+    datasets: [
+      {
+        label: 'Costo Variable',
+        data: productos.map(p => Math.round(p.cv)),
+        backgroundColor: 'rgba(212,167,106,.7)',
+        borderRadius: 4,
+      },
+      {
+        label: 'Costo Fijo',
+        data: productos.map(p => Math.round(p.cf)),
+        backgroundColor: 'rgba(122,82,48,.7)',
+        borderRadius: 4,
+      },
+    ]
+  };
+
+  const barOptions = {
+    scales: {
+      x: { stacked: true, ticks: { font: { size: 10 }, maxRotation: 45, minRotation: 45 } },
+      y: { stacked: true, ticks: { callback: v => '$' + Math.round(v).toLocaleString('es-CO') } }
+    },
+    plugins: { legend: { position: 'top' } }
+  };
+
+  const pieData = {
+    labels: ['Velas en Molde', 'Bouquets'],
+    datasets: [{
+      data: [velas.length, bouquets.length],
+      backgroundColor: ['#E65100', '#4A7C59'],
+      borderWidth: 2,
+      borderColor: '#fff',
+    }]
+  };
+
+  // Top 5 by margin at 50%
+  const ranked = [...productos].map(p => {
+    const cdv = p.cv + p.cf;
+    const pv = cdv / (1 - 0.5);
+    return { ...p, cdv, pv, ganancia: pv - cdv, margen: ((pv - cdv) / pv * 100) };
+  }).sort((a,b) => b.ganancia - a.ganancia).slice(0, 5);
+
+  const topBarData = {
+    labels: ranked.map(p => p.nombre.length > 16 ? p.nombre.substring(0,16)+'...' : p.nombre),
+    datasets: [{
+      label: 'Ganancia al 50%',
+      data: ranked.map(p => Math.round(p.ganancia)),
+      backgroundColor: 'rgba(74,124,89,.7)',
+      borderRadius: 4,
+    }]
+  };
+
+  return (
+    <div>
+      <div className="stats-grid">
+        <div className="stat-card">
+          <div className="stat-label">Total Productos</div>
+          <div className="stat-value">{productos.length}</div>
+          <div className="stat-sub">{velas.length} velas · {bouquets.length} bouquets</div>
+        </div>
+        <div className="stat-card green">
+          <div className="stat-label">Precio Venta Prom. (50%)</div>
+          <div className="stat-value">{fmt(avgPV50)}</div>
+          <div className="stat-sub">Utilidad del 50%</div>
+        </div>
+        <div className="stat-card flame">
+          <div className="stat-label">Costo Venta Promedio</div>
+          <div className="stat-value">{fmt(avgCdV)}</div>
+          <div className="stat-sub">Variables + Fijos</div>
+        </div>
+        <div className="stat-card blue">
+          <div className="stat-label">Costo Fijo / Hora</div>
+          <div className="stat-value">{fmt(getCostoHora(costosFijos))}</div>
+          <div className="stat-sub">{costosFijos.dias}d x {costosFijos.horas}h = {costosFijos.dias * costosFijos.horas}h/mes</div>
+        </div>
+      </div>
+
+      <div className="charts-grid">
+        <div className="card">
+          <div className="card-header"><h3>Costos por Producto (Apilados)</h3></div>
+          <div className="card-body">
+            <ChartCanvas type="bar" data={barData} options={barOptions} height={320}/>
+          </div>
+        </div>
+        <div className="card">
+          <div className="card-header"><h3>Distribución por Tipo</h3></div>
+          <div className="card-body" style={{display:'flex',flexDirection:'column',alignItems:'center'}}>
+            <ChartCanvas type="doughnut" data={pieData} options={{cutout:'60%'}} height={240}/>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-header"><h3>Top 5 — Mayor Ganancia (Utilidad 50%)</h3></div>
+        <div className="card-body">
+          <ChartCanvas type="bar" data={topBarData} options={{
+            indexAxis: 'y',
+            scales: { x: { ticks: { callback: v => '$' + Math.round(v).toLocaleString('es-CO') } } },
+            plugins: { legend: { display: false } }
+          }} height={220}/>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// PRODUCTOS PAGE
+// ═══════════════════════════════════════════
+function ProductosPage({ productos, setProductos, showToast, onNavigate, onEditProduct }) {
+  const [filter, setFilter] = useState('todos');
+
+  const filtered = filter === 'todos' ? productos : productos.filter(p => p.tipo === filter);
+
+  const handleDelete = (id) => {
+    if (confirm('¿Eliminar este producto?')) {
+      setProductos(prev => prev.filter(p => p.id !== id));
+      showToast('Producto eliminado', 'success');
+    }
+  };
+
+  return (
+    <div>
+      <div className="card">
+        <div className="card-header">
+          <div style={{display:'flex',alignItems:'center',gap:12}}>
+            <h3>Catálogo de Productos</h3>
+            <div className="filter-row" style={{marginLeft:16}}>
+              {['todos','vela','bouquet'].map(f => (
+                <button key={f} className={`filter-btn ${filter===f?'active':''}`} onClick={() => setFilter(f)}>
+                  {f === 'todos' ? 'Todos' : f === 'vela' ? 'Velas' : 'Bouquets'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <button className="btn btn-primary btn-sm" onClick={() => onNavigate('calculadora')}>
+            <Icon name="calculator" size={16}/> Crear en Calculadora
+          </button>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Producto</th>
+                <th>Tipo</th>
+                <th className="num">Costo Variable</th>
+                <th className="num">Costo Fijo</th>
+                <th className="num">Costo de Venta</th>
+                <th className="num">Precio 30%</th>
+                <th className="num">Precio 40%</th>
+                <th className="num">Precio 50%</th>
+                <th style={{width:90,textAlign:'center'}}>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((p, i) => {
+                const cdv = p.cv + p.cf;
+                return (
+                  <tr key={p.id}>
+                    <td style={{color:'#aaa',fontSize:'.78rem'}}>{i + 1}</td>
+                    <td><b>{p.nombre}</b></td>
+                    <td><span className={`badge badge-${p.tipo==='vela'?'vela':'bouquet'}`}>{p.tipo === 'vela' ? 'Vela' : 'Bouquet'}</span></td>
+                    <td className="num">{fmt(p.cv)}</td>
+                    <td className="num">{fmt(p.cf)}</td>
+                    <td className="num money">{fmt(cdv)}</td>
+                    <td className="num">{fmt(cdv / (1 - 0.3))}</td>
+                    <td className="num">{fmt(cdv / (1 - 0.4))}</td>
+                    <td className="num" style={{color:'var(--green)',fontWeight:700}}>{fmt(cdv / (1 - 0.5))}</td>
+                    <td style={{textAlign:'center'}}>
+                      <div style={{display:'flex',gap:4,justifyContent:'center'}}>
+                        <button className="btn-icon" onClick={() => onEditProduct(p)} title="Editar en Calculadora"><Icon name="edit" size={15}/></button>
+                        <button className="btn-icon danger" onClick={() => handleDelete(p.id)} title="Eliminar"><Icon name="trash" size={15}/></button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// CALCULADORA PAGE
+// ═══════════════════════════════════════════
+function CalculadoraPage({ ceras, fragancias, envases, moldes, costosFijos, setProductos, showToast, editingProduct, onClearEditing }) {
+  const emptyForm = {
+    nombre: '', tipo: 'vela', ceraIdx: '', fragIdx: '', envIdx: '', moldeIdx: '',
+    peso: 100, esencia: 8, vph: 5,
+    colorante: 100, pabilo: 300, sticker: 500, tarjeta: 500, cinta: 300, otros: 0,
+  };
+
+  // Helper: find index in array by ID
+  const findIdx = (arr, id) => { const i = arr.findIndex(x => x.id === id); return i >= 0 ? String(i) : ''; };
+
+  const [form, setForm] = useState(emptyForm);
+  const [editId, setEditId] = useState(null);
+  const [result, setResult] = useState(null);
+
+  // Load editing product when it changes
+  useEffect(() => {
+    if (editingProduct) {
+      const calc = editingProduct.calc;
+      if (calc) {
+        setForm({
+          nombre: editingProduct.nombre || '',
+          tipo: editingProduct.tipo || 'vela',
+          ceraIdx: findIdx(ceras, calc.ceraId),
+          fragIdx: findIdx(fragancias, calc.fragId),
+          envIdx: findIdx(envases, calc.envId),
+          moldeIdx: findIdx(moldes, calc.moldeId),
+          peso: calc.peso || 100,
+          esencia: calc.esencia || 8,
+          vph: calc.vph || 5,
+          colorante: calc.colorante || 0,
+          pabilo: calc.pabilo || 0,
+          sticker: calc.sticker || 0,
+          tarjeta: calc.tarjeta || 0,
+          cinta: calc.cinta || 0,
+          otros: calc.otros || 0,
+        });
+      } else {
+        // Producto antiguo sin datos de calculadora, cargar solo nombre y tipo
+        setForm({ ...emptyForm, nombre: editingProduct.nombre || '', tipo: editingProduct.tipo || 'vela' });
+      }
+      setEditId(editingProduct.id);
+    }
+  }, [editingProduct]);
+
+  const calcular = () => {
+    const { ceraIdx, fragIdx, envIdx, moldeIdx, peso, esencia, vph } = form;
+    if (ceraIdx === '' || fragIdx === '' || envIdx === '' || moldeIdx === '') return null;
+
+    const cera = ceras[+ceraIdx];
+    const frag = fragancias[+fragIdx];
+    const envase = envases[+envIdx];
+    const molde = moldes[+moldeIdx];
+    if (!cera || !frag || !envase || !molde) return null;
+
+    const cCera = cera.precio_gramo * peso;
+    const cAroma = frag.precio_gramo * (peso * (esencia / 100));
+    const cEnvase = envase.precio;
+    const cDeco = form.colorante + form.pabilo + form.sticker + form.tarjeta + form.cinta + form.otros;
+    const cMolde = molde.valor;
+    const cv = cCera + cAroma + cEnvase + cDeco + cMolde;
+
+    const depr = getDeprHora(costosFijos);
+    const mo = getCostoHora(costosFijos) / vph;
+    const cf = depr + mo;
+    const cdv = cv + cf;
+
+    return { cCera, cAroma, cEnvase, cDeco, cMolde, cv, depr, mo, cf, cdv };
+  };
+
+  useEffect(() => {
+    setResult(calcular());
+  }, [form, ceras, fragancias, envases, moldes, costosFijos]);
+
+  const upd = (key, val) => setForm(prev => ({ ...prev, [key]: val }));
+
+  // Build calc data to save with the product
+  const buildCalcData = () => {
+    const ceraId = form.ceraIdx !== '' ? ceras[+form.ceraIdx]?.id : null;
+    const fragId = form.fragIdx !== '' ? fragancias[+form.fragIdx]?.id : null;
+    const envId = form.envIdx !== '' ? envases[+form.envIdx]?.id : null;
+    const moldeId = form.moldeIdx !== '' ? moldes[+form.moldeIdx]?.id : null;
+    return {
+      ceraId, fragId, envId, moldeId,
+      peso: form.peso, esencia: form.esencia, vph: form.vph,
+      colorante: form.colorante, pabilo: form.pabilo, sticker: form.sticker,
+      tarjeta: form.tarjeta, cinta: form.cinta, otros: form.otros,
+    };
+  };
+
+  const guardar = () => {
+    if (!result) { showToast('Completa todos los campos primero', 'error'); return; }
+    const nombre = form.nombre.trim() || 'Nuevo Producto';
+    const tipo = form.tipo;
+    const calc = buildCalcData();
+
+    if (editId) {
+      // Modo edición: actualizar producto existente
+      setProductos(prev => prev.map(p => p.id === editId ? { ...p, nombre, tipo, cv: result.cv, cf: result.cf, calc } : p));
+      showToast(`"${nombre}" actualizado`, 'success');
+      setEditId(null);
+      if (onClearEditing) onClearEditing();
+    } else {
+      // Modo creación: nuevo producto
+      setProductos(prev => [...prev, { id: nextId(prev), nombre, tipo, cv: result.cv, cf: result.cf, calc }]);
+      showToast(`"${nombre}" guardado en el catálogo`, 'success');
+    }
+  };
+
+  const limpiar = () => {
+    setForm(emptyForm);
+    setEditId(null);
+    if (onClearEditing) onClearEditing();
+  };
+
+  const [customUtil, setCustomUtil] = useState(50);
+
+  return (
+    <div>
+      <div className="card mb-3">
+        <div className="card-header">
+          <h3>{editId ? 'Editando: ' : 'Calculadora de Nuevo Producto'}{editId ? <span className="text-flame">{form.nombre}</span> : null}</h3>
+          {editId && <button className="btn btn-secondary btn-sm" onClick={limpiar}>Cancelar Edición</button>}
+        </div>
+        <div className="card-body">
+          <p className="text-muted mb-2">{editId
+            ? 'Modifica los materiales y datos del producto. Los costos se recalculan automáticamente.'
+            : 'Selecciona los materiales, peso y tasa de producción para calcular automáticamente costos y precios.'
+          }</p>
+          {editId && editingProduct && !editingProduct.calc && (
+            <div style={{background:'#FFF3E0',border:'1.5px solid #FFB74D',borderRadius:8,padding:'12px 16px',marginBottom:16,fontSize:'.84rem',color:'#E65100'}}>
+              Este producto fue creado antes de esta versión. Selecciona todos los materiales para poder recalcular sus costos correctamente.
+            </div>
+          )}
+          <div className="form-grid" style={{gap:16}}>
+            <div className="form-group" style={{gridColumn:'1/-1'}}>
+              <label>Nombre del producto</label>
+              <input className="form-input" value={form.nombre} onChange={e => upd('nombre', e.target.value)} placeholder="Ej: Vela Tulipán Lavanda"/>
+            </div>
+            <div className="form-group">
+              <label>Tipo de producto</label>
+              <select className="form-select" value={form.tipo} onChange={e => upd('tipo', e.target.value)}>
+                <option value="vela">Vela en Molde</option>
+                <option value="bouquet">Bouquet</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Tipo de Cera</label>
+              <select className="form-select" value={form.ceraIdx} onChange={e => upd('ceraIdx', e.target.value)}>
+                <option value="">— Selecciona —</option>
+                {ceras.map((c,i) => <option key={c.id} value={i}>{c.nombre} · {fmt(c.precio_gramo)}/g</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Fragancia / Aroma</label>
+              <select className="form-select" value={form.fragIdx} onChange={e => upd('fragIdx', e.target.value)}>
+                <option value="">— Selecciona —</option>
+                {fragancias.map((f,i) => <option key={f.id} value={i}>{f.nombre} · {fmt(f.precio_gramo)}/g</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Envase / Empaque</label>
+              <select className="form-select" value={form.envIdx} onChange={e => upd('envIdx', e.target.value)}>
+                <option value="">— Selecciona —</option>
+                {envases.map((e,i) => <option key={e.id} value={i}>{e.nombre}{e.precio > 0 ? ' · ' + fmt(e.precio) : ' · Gratis'}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Molde</label>
+              <select className="form-select" value={form.moldeIdx} onChange={e => upd('moldeIdx', e.target.value)}>
+                <option value="">— Selecciona —</option>
+                {moldes.map((m,i) => <option key={m.id} value={i}>{m.nombre}{m.valor > 0 ? ' · ' + fmt(m.valor) + '/u' : ''}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Peso de cera (gramos)</label>
+              <input className="form-input" type="number" value={form.peso} onChange={e => upd('peso', +e.target.value || 0)}/>
+            </div>
+            <div className="form-group">
+              <label>% Esencia</label>
+              <input className="form-input" type="number" value={form.esencia} min="1" max="20" onChange={e => upd('esencia', +e.target.value || 0)}/>
+            </div>
+            <div className="form-group">
+              <label>Velas producidas / hora</label>
+              <input className="form-input" type="number" value={form.vph} min="1" onChange={e => upd('vph', +e.target.value || 1)}/>
+            </div>
+          </div>
+
+          <div className="card mt-2" style={{background:'#FDFAF6',boxShadow:'none'}}>
+            <div className="card-header" style={{borderBottom:'1px solid #ece3d6'}}><h3 style={{fontSize:'.88rem'}}>Decoración (por unidad)</h3></div>
+            <div className="card-body">
+              <div className="form-grid" style={{gap:12}}>
+                {[['colorante','Colorante'],['pabilo','Pabilo'],['sticker','Sticker/Etiqueta'],['tarjeta','Tarjeta'],['cinta','Cinta'],['otros','Otros']].map(([key,label]) => (
+                  <div className="form-group" key={key}>
+                    <label>{label}</label>
+                    <input className="form-input" type="number" value={form[key]} onChange={e => upd(key, +e.target.value || 0)}/>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-2" style={{display:'flex',gap:10,flexWrap:'wrap'}}>
+            <button className="btn btn-primary" onClick={guardar}>
+              <Icon name="save" size={16}/> {editId ? 'Actualizar Producto' : 'Guardar Producto'}
+            </button>
+            <button className="btn btn-secondary" onClick={limpiar} style={{background:'#eee',color:'#888'}}>
+              <Icon name="refresh" size={16}/> {editId ? 'Cancelar' : 'Limpiar'}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {result && (
+        <div className="card">
+          <div className="card-header">
+            <h3>Resultado: <span className="text-flame">{form.nombre || 'Mi Vela'}</span></h3>
+          </div>
+          <div className="card-body">
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:24}}>
+              <div>
+                <div style={{fontSize:'.78rem',fontWeight:700,color:'var(--brown)',marginBottom:10,textTransform:'uppercase',letterSpacing:'.5px'}}>Costos Variables</div>
+                <div className="result-row"><span>Cera</span><span style={{fontWeight:600}}>{fmt(result.cCera)}</span></div>
+                <div className="result-row"><span>Aroma</span><span style={{fontWeight:600}}>{fmt(result.cAroma)}</span></div>
+                <div className="result-row"><span>Envase</span><span style={{fontWeight:600}}>{fmt(result.cEnvase)}</span></div>
+                <div className="result-row"><span>Decoración</span><span style={{fontWeight:600}}>{fmt(result.cDeco)}</span></div>
+                <div className="result-row"><span>Molde (dep.)</span><span style={{fontWeight:600}}>{fmt(result.cMolde)}</span></div>
+                <div className="result-row total"><span><b>Total Variables</b></span><span className="text-flame" style={{fontWeight:800}}>{fmt(result.cv)}</span></div>
+              </div>
+              <div>
+                <div style={{fontSize:'.78rem',fontWeight:700,color:'var(--brown)',marginBottom:10,textTransform:'uppercase',letterSpacing:'.5px'}}>Costos Fijos</div>
+                <div className="result-row"><span>Deprec. Herramientas</span><span style={{fontWeight:600}}>{fmt(result.depr)}</span></div>
+                <div className="result-row"><span>Mano de Obra</span><span style={{fontWeight:600}}>{fmt(result.mo)}</span></div>
+                <div className="result-row total"><span><b>Total Fijos</b></span><span style={{fontWeight:800}}>{fmt(result.cf)}</span></div>
+                <div className="result-box mt-2" style={{padding:14,textAlign:'center'}}>
+                  <div style={{fontSize:'.75rem',color:'#888',fontWeight:600}}>COSTO DE VENTA</div>
+                  <div style={{fontSize:1.4+'rem',fontWeight:800,color:'var(--flame)'}}>{fmt(result.cdv)}</div>
+                </div>
+              </div>
+            </div>
+
+            <hr style={{margin:'20px 0',borderColor:'var(--light)'}}/>
+            <div style={{fontSize:'.85rem',fontWeight:700,color:'var(--brown)',marginBottom:14}}>Precios de Venta Sugeridos</div>
+            <div className="price-grid">
+              {[{pct:30,lbl:'Penetración'},{pct:40,lbl:'Costo Producir'},{pct:50,lbl:'Valor'},{pct:60,lbl:'Rentable'}].map(p => (
+                <div className="price-card" key={p.pct}>
+                  <div className="pct">Utilidad {p.pct}%</div>
+                  <div className="pval">{fmt(result.cdv / (1 - p.pct / 100))}</div>
+                  <div className="plbl">{p.lbl} · Ganancia: {fmt(result.cdv / (1 - p.pct / 100) - result.cdv)}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-2" style={{display:'flex',alignItems:'center',gap:14,flexWrap:'wrap'}}>
+              <label style={{fontSize:'.85rem',fontWeight:700,color:'var(--brown)'}}>% Personalizado:</label>
+              <input type="range" min="10" max="90" value={customUtil} onChange={e => setCustomUtil(+e.target.value)} style={{flex:1,minWidth:120}}/>
+              <span style={{fontWeight:700,color:'var(--green)',minWidth:36}}>{customUtil}%</span>
+              <span style={{fontSize:'1.1rem',fontWeight:800,color:'var(--green)'}}>{fmt(result.cdv / (1 - customUtil / 100))}</span>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// COSTOS FIJOS PAGE
+// ═══════════════════════════════════════════
+function CostosFijosPage({ costosFijos, setCostosFijos, productos }) {
+  const upd = (key, val) => setCostosFijos(prev => ({ ...prev, [key]: +val || 0 }));
+  const totalMes = costosFijos.transporte + costosFijos.arriendo + costosFijos.servicios + costosFijos.salario + costosFijos.publicidad + costosFijos.otros;
+  const horasMes = costosFijos.dias * costosFijos.horas;
+  const costoHora = totalMes / horasMes;
+  const deprHora = getDeprHora(costosFijos);
+
+  return (
+    <div>
+      <div className="card mb-3">
+        <div className="card-header"><h3>Costos Fijos Mensuales</h3></div>
+        <div className="card-body">
+          <p className="text-muted mb-2">Modifica los valores para que se recalculen automáticamente todas las calculadoras.</p>
+          <div className="cf-grid">
+            <div className="cf-card">
+              <h4>Gastos Operativos / Mes</h4>
+              {[['transporte','Transporte'],['arriendo','Arriendo'],['servicios','Servicios'],['salario','Salario'],['publicidad','Publicidad'],['otros','Otros']].map(([k,l]) => (
+                <div className="cf-row" key={k}><label>{l}</label><input type="number" value={costosFijos[k]} onChange={e => upd(k, e.target.value)}/></div>
+              ))}
+              <div className="cf-total"><span>Total mensual</span><span>{fmt(totalMes)}</span></div>
+            </div>
+            <div className="cf-card">
+              <h4>Depreciación Herramientas</h4>
+              {[['cameo','CAMEO (precio)'],['impresora','Impresora (precio)'],['utensilios','Utensilios cera (precio)']].map(([k,l]) => (
+                <div className="cf-row" key={k}><label>{l}</label><input type="number" value={costosFijos[k]} onChange={e => upd(k, e.target.value)}/></div>
+              ))}
+              <p className="text-muted mt-1">Depreciación a 24 meses al 10% del valor mensual.</p>
+              <div className="cf-total"><span>Deprec. total/hora</span><span>{fmt(deprHora)}</span></div>
+            </div>
+            <div className="cf-card">
+              <h4>Jornada de Trabajo</h4>
+              <div className="cf-row"><label>Días trabajados/mes</label><input type="number" value={costosFijos.dias} onChange={e => upd('dias', e.target.value)}/></div>
+              <div className="cf-row"><label>Horas trabajadas/día</label><input type="number" value={costosFijos.horas} onChange={e => upd('horas', e.target.value)}/></div>
+              <div className="cf-total" style={{flexDirection:'column',gap:6,alignItems:'stretch'}}>
+                <div style={{display:'flex',justifyContent:'space-between'}}><span>Horas/mes</span><span>{horasMes}</span></div>
+                <div style={{display:'flex',justifyContent:'space-between'}}><span>Costo fijo/hora</span><span>{fmt(costoHora)}</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-header"><h3>Impacto en Precios según Tasa de Producción</h3></div>
+        <div className="card-body">
+          <div className="table-wrap">
+            <table>
+              <thead><tr>
+                <th>Tasa de producción</th>
+                <th className="num">Mano de Obra / u</th>
+                <th className="num">Deprec. Herram. / u</th>
+                <th className="num">Costo Fijo / unidad</th>
+              </tr></thead>
+              <tbody>
+                {[1,2,3,5,10].map(vph => (
+                  <tr key={vph}>
+                    <td>{vph} vela{vph > 1 ? 's' : ''}/hora</td>
+                    <td className="num">{fmt(costoHora / vph)}</td>
+                    <td className="num">{fmt(deprHora)}</td>
+                    <td className="num money">{fmt(costoHora / vph + deprHora)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// COMPARADOR PAGE
+// ═══════════════════════════════════════════
+function ComparadorPage({ productos }) {
+  const [util, setUtil] = useState(0.4);
+  const pcts = [0.3, 0.4, 0.5, 0.6, 0.8];
+
+  const data = productos.map(p => {
+    const cdv = p.cv + p.cf;
+    const pv = cdv / (1 - util);
+    return { ...p, cdv, pv, ganancia: pv - cdv };
+  });
+
+  const cdvVelas = data.filter(d => d.tipo === 'vela').map(d => d.cdv);
+  const cdvBouq = data.filter(d => d.tipo === 'bouquet').map(d => d.cdv);
+  const maxV = Math.max(...cdvVelas), minV = Math.min(...cdvVelas);
+  const maxB = Math.max(...cdvBouq), minB = Math.min(...cdvBouq);
+
+  return (
+    <div>
+      <div className="card">
+        <div className="card-header">
+          <h3>Comparador de Precios de Venta</h3>
+        </div>
+        <div className="card-body">
+          <div style={{display:'flex',alignItems:'center',gap:16,flexWrap:'wrap',marginBottom:20}}>
+            <span style={{fontSize:'.85rem',fontWeight:700,color:'var(--brown)'}}>Utilidad:</span>
+            <div className="filter-row">
+              {pcts.map(p => (
+                <button key={p} className={`filter-btn ${util===p?'active':''}`} onClick={() => setUtil(p)}>{Math.round(p*100)}%</button>
+              ))}
+            </div>
+            <div style={{display:'flex',alignItems:'center',gap:8}}>
+              <label style={{fontSize:'.82rem',fontWeight:600,color:'var(--brown)'}}>Personalizado:</label>
+              <input className="form-input" type="number" min="5" max="90" value={Math.round(util*100)} onChange={e => setUtil((+e.target.value || 40) / 100)} style={{width:80}}/>
+              <span style={{fontSize:'.82rem'}}>%</span>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            <table>
+              <thead><tr>
+                <th>Producto</th><th>Tipo</th>
+                <th className="num">Costo Variable</th><th className="num">Costo Fijo</th>
+                <th className="num">Costo de Venta</th><th className="num">Utilidad</th>
+                <th className="num">Precio de Venta</th><th className="num">Ganancia</th>
+              </tr></thead>
+              <tbody>
+                {data.map(d => {
+                  const isMax = (d.tipo==='vela'&&d.cdv===maxV)||(d.tipo==='bouquet'&&d.cdv===maxB);
+                  const isMin = (d.tipo==='vela'&&d.cdv===minV)||(d.tipo==='bouquet'&&d.cdv===minB);
+                  return (
+                    <tr key={d.id} style={{background: isMax ? '#E8F5E9' : isMin ? '#FFF3E0' : undefined}}>
+                      <td><b>{d.nombre}</b></td>
+                      <td><span className={`badge badge-${d.tipo==='vela'?'vela':'bouquet'}`}>{d.tipo==='vela'?'Vela':'Bouquet'}</span></td>
+                      <td className="num">{fmt(d.cv)}</td>
+                      <td className="num">{fmt(d.cf)}</td>
+                      <td className="num money">{fmt(d.cdv)}</td>
+                      <td className="num text-brown" style={{fontWeight:600}}>{Math.round(util*100)}%</td>
+                      <td className="num text-green" style={{fontWeight:700,fontSize:'.95rem'}}>{fmt(d.pv)}</td>
+                      <td className="num text-green">{fmt(d.ganancia)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-muted mt-1">Verde = mayor precio en la categoría · Naranja = menor precio</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// MATERIALES PAGE (CRUD for Ceras, Fragancias, Envases, Moldes)
+// ═══════════════════════════════════════════
+function MaterialesPage({ ceras, setCeras, fragancias, setFragancias, envases, setEnvases, moldes, setMoldes, showToast }) {
+  const [tab, setTab] = useState('ceras');
+  const [editing, setEditing] = useState(null);
+  const [showModal, setShowModal] = useState(false);
+
+  const tabs = [
+    { key: 'ceras', label: 'Ceras', singular: 'Cera', items: ceras, setItems: setCeras, fields: [{key:'nombre',label:'Nombre de la cera',type:'text'},{key:'precio_gramo',label:'Precio por gramo (COP)',type:'number'}] },
+    { key: 'fragancias', label: 'Fragancias', singular: 'Fragancia', items: fragancias, setItems: setFragancias, fields: [{key:'nombre',label:'Nombre de la fragancia',type:'text'},{key:'precio_gramo',label:'Precio por gramo (COP)',type:'number'}] },
+    { key: 'envases', label: 'Envases', singular: 'Envase', items: envases, setItems: setEnvases, fields: [{key:'nombre',label:'Nombre del envase',type:'text'},{key:'precio',label:'Precio del envase (COP)',type:'number'}] },
+    { key: 'moldes', label: 'Moldes', singular: 'Molde', items: moldes, setItems: setMoldes, fields: [{key:'nombre',label:'Nombre del molde',type:'text'},{key:'valor',label:'Valor por vela (COP)',type:'number'}] },
+  ];
+
+  const current = tabs.find(t => t.key === tab);
+  const valueKey = current.fields[1].key;
+
+  const openNew = () => {
+    const obj = { id: 0 };
+    current.fields.forEach(f => obj[f.key] = f.type === 'number' ? 0 : '');
+    setEditing(obj);
+    setShowModal(true);
+  };
+
+  const openEdit = (item) => { setEditing({ ...item }); setShowModal(true); };
+
+  const handleSave = () => {
+    if (!editing.nombre || !editing.nombre.trim()) return;
+    if (editing.id === 0) {
+      current.setItems(prev => [...prev, { ...editing, id: nextId(prev) }]);
+      showToast(`${current.singular} "${editing.nombre}" creada`, 'success');
+    } else {
+      current.setItems(prev => prev.map(i => i.id === editing.id ? editing : i));
+      showToast(`${current.singular} "${editing.nombre}" actualizada`, 'success');
+    }
+    setShowModal(false);
+  };
+
+  const handleDelete = (id) => {
+    if (confirm('¿Eliminar este elemento?')) {
+      current.setItems(prev => prev.filter(i => i.id !== id));
+      showToast('Eliminado', 'success');
+    }
+  };
+
+  return (
+    <div>
+      <div className="card">
+        <div className="card-header">
+          <div style={{display:'flex',alignItems:'center',gap:12}}>
+            <h3>Materiales</h3>
+            <div className="filter-row" style={{marginLeft:16}}>
+              {tabs.map(t => (
+                <button key={t.key} className={`filter-btn ${tab===t.key?'active':''}`} onClick={() => setTab(t.key)}>
+                  {t.label} ({t.items.length})
+                </button>
+              ))}
+            </div>
+          </div>
+          <button className="btn btn-primary btn-sm" onClick={openNew}>
+            <Icon name="plus" size={16}/> Nueva {current.singular}
+          </button>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead><tr>
+              <th>#</th>
+              <th>Nombre</th>
+              <th className="num">{current.fields[1].label}</th>
+              <th style={{width:90,textAlign:'center'}}>Acciones</th>
+            </tr></thead>
+            <tbody>
+              {current.items.map((item, i) => (
+                <tr key={item.id}>
+                  <td style={{color:'#aaa',fontSize:'.78rem'}}>{i + 1}</td>
+                  <td><b>{item.nombre}</b></td>
+                  <td className="num money">{fmt(item[valueKey])}</td>
+                  <td style={{textAlign:'center'}}>
+                    <div style={{display:'flex',gap:4,justifyContent:'center'}}>
+                      <button className="btn-icon" onClick={() => openEdit(item)}><Icon name="edit" size={15}/></button>
+                      <button className="btn-icon danger" onClick={() => handleDelete(item.id)}><Icon name="trash" size={15}/></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {showModal && editing && (
+        <Modal title={editing.id === 0 ? `Nueva ${current.singular}` : `Editar ${current.singular}: ${editing.nombre || ''}`} onClose={() => setShowModal(false)}
+          footer={<>
+            <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancelar</button>
+            <button className="btn btn-primary" onClick={handleSave}><Icon name="save" size={16}/> {editing.id === 0 ? `Guardar ${current.singular}` : 'Actualizar'}</button>
+          </>}>
+          <div style={{display:'flex',flexDirection:'column',gap:16}}>
+            {current.fields.map(f => (
+              <div className="form-group" key={f.key}>
+                <label>{f.label}</label>
+                <input className="form-input" type={f.type} value={editing[f.key]}
+                  onChange={e => setEditing({...editing, [f.key]: f.type === 'number' ? +e.target.value || 0 : e.target.value})}/>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// MAIN APP
+// ═══════════════════════════════════════════
+function App() {
+  // Load from localStorage or defaults
+  const saved = loadData();
+
+  const [productos, setProductos] = useState(saved?.productos || DEFAULT_PRODUCTOS);
+  const [ceras, setCeras] = useState(saved?.ceras || DEFAULT_CERAS);
+  const [fragancias, setFragancias] = useState(saved?.fragancias || DEFAULT_FRAGANCIAS);
+  const [envases, setEnvases] = useState(saved?.envases || DEFAULT_ENVASES);
+  const [moldes, setMoldes] = useState(saved?.moldes || DEFAULT_MOLDES);
+  const [costosFijos, setCostosFijos] = useState(saved?.costosFijos || DEFAULT_CF);
+  const [page, setPage] = useState('productos');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [editingProduct, setEditingProduct] = useState(null);
+
+  // Auto-save
+  useEffect(() => {
+    saveData({ productos, ceras, fragancias, envases, moldes, costosFijos });
+  }, [productos, ceras, fragancias, envases, moldes, costosFijos]);
+
+  const showToast = (message, type = 'success') => setToast({ message, type });
+
+  const nav = (p) => { setPage(p); setSidebarOpen(false); };
+
+  const editProductInCalc = (product) => {
+    setEditingProduct(product);
+    setPage('calculadora');
+    setSidebarOpen(false);
+  };
+
+  const resetData = () => {
+    if (confirm('¿Restaurar todos los datos a los valores originales? Se perderán los cambios.')) {
+      setProductos(DEFAULT_PRODUCTOS);
+      setCeras(DEFAULT_CERAS);
+      setFragancias(DEFAULT_FRAGANCIAS);
+      setEnvases(DEFAULT_ENVASES);
+      setMoldes(DEFAULT_MOLDES);
+      setCostosFijos(DEFAULT_CF);
+      showToast('Datos restaurados', 'success');
+    }
+  };
+
+  const pageTitle = {
+    dashboard: 'Dashboard',
+    productos: 'Mis Productos',
+    calculadora: 'Calculadora',
+    materiales: 'Materiales',
+    costosfijos: 'Costos Fijos',
+    comparador: 'Comparador',
+  }[page];
+
+  return (
+    <>
+      {/* SIDEBAR */}
+      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <div className="sidebar-brand">
+          <h1>Shining Memories</h1>
+          <p>Detalles que perfuman</p>
+        </div>
+        <nav className="sidebar-nav">
+          <div className="nav-section">Principal</div>
+          <button className={`nav-item ${page==='productos'?'active':''}`} onClick={() => nav('productos')}>
+            <Icon name="box"/> Mis Productos
+          </button>
+          <button className={`nav-item ${page==='calculadora'?'active':''}`} onClick={() => nav('calculadora')}>
+            <Icon name="calculator"/> Calculadora
+          </button>
+
+          <div className="nav-section">Configuración</div>
+          <button className={`nav-item ${page==='materiales'?'active':''}`} onClick={() => nav('materiales')}>
+            <Icon name="layers"/> Materiales
+          </button>
+          <button className={`nav-item ${page==='costosfijos'?'active':''}`} onClick={() => nav('costosfijos')}>
+            <Icon name="settings"/> Costos Fijos
+          </button>
+
+          <div className="nav-section">Análisis</div>
+          <button className={`nav-item ${page==='comparador'?'active':''}`} onClick={() => nav('comparador')}>
+            <Icon name="chart"/> Comparador
+          </button>
+        </nav>
+        <div className="sidebar-footer">
+          Shining Memories 2025 · Moneda: COP $
+        </div>
+      </aside>
+
+      {/* MAIN */}
+      <div className="main-content">
+        <div className="topbar">
+          <div style={{display:'flex',alignItems:'center',gap:12}}>
+            <button className="mobile-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}>
+              <Icon name="menu" size={24}/>
+            </button>
+            <h2>{pageTitle}</h2>
+          </div>
+          <div className="topbar-actions">
+            <button className="btn btn-secondary btn-sm" onClick={resetData} title="Restaurar datos originales">
+              <Icon name="refresh" size={14}/> Restaurar
+            </button>
+          </div>
+        </div>
+        <div className="page-content">
+          {page === 'dashboard' && <DashboardPage productos={productos} costosFijos={costosFijos}/>}
+          {page === 'productos' && <ProductosPage productos={productos} setProductos={setProductos} showToast={showToast} onNavigate={nav} onEditProduct={editProductInCalc}/>}
+          {page === 'calculadora' && <CalculadoraPage ceras={ceras} fragancias={fragancias} envases={envases} moldes={moldes} costosFijos={costosFijos} setProductos={setProductos} showToast={showToast} editingProduct={editingProduct} onClearEditing={() => setEditingProduct(null)}/>}
+          {page === 'materiales' && <MaterialesPage ceras={ceras} setCeras={setCeras} fragancias={fragancias} setFragancias={setFragancias} envases={envases} setEnvases={setEnvases} moldes={moldes} setMoldes={setMoldes} showToast={showToast}/>}
+          {page === 'costosfijos' && <CostosFijosPage costosFijos={costosFijos} setCostosFijos={setCostosFijos} productos={productos}/>}
+          {page === 'comparador' && <ComparadorPage productos={productos}/>}
+        </div>
+      </div>
+
+      {/* TOAST */}
+      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)}/>}
+
+      {/* OVERLAY for mobile sidebar */}
+      {sidebarOpen && <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.3)',zIndex:99}} onClick={() => setSidebarOpen(false)}/>}
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
