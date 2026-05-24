@@ -8,6 +8,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -510,22 +512,91 @@ const DEFAULT_CF = {
 };
 
 // ═══════════════════════════════════════════
-// STORAGE HELPERS
+// FIREBASE SETUP
 // ═══════════════════════════════════════════
-const STORAGE_KEY = 'shining_memories_app_v2';
+const firebaseConfig = {
+  apiKey: "AIzaSyCX5Wg_CZNQCIGm7MekLYBSYDK_VejW8iE",
+  authDomain: "shining-memories-3c8ba.firebaseapp.com",
+  projectId: "shining-memories-3c8ba",
+  storageBucket: "shining-memories-3c8ba.firebasestorage.app",
+  messagingSenderId: "560487919963",
+  appId: "1:560487919963:web:f47eb97e8d73ea35bd2a7e"
+};
 
-function loadData() {
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// Collections in Firestore
+const COLLECTIONS = {
+  productos: 'productos',
+  ceras: 'ceras',
+  fragancias: 'fragancias',
+  envases: 'envases',
+  moldes: 'moldes',
+  costosFijos: 'costosFijos',
+};
+
+// ── Firebase CRUD helpers ──
+async function fbLoadCollection(name, defaults) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch(e) {}
-  return null;
+    const snapshot = await db.collection(name).get();
+    if (snapshot.empty) {
+      // First time: seed with defaults
+      const batch = db.batch();
+      defaults.forEach(item => {
+        const ref = db.collection(name).doc(String(item.id));
+        batch.set(ref, item);
+      });
+      await batch.commit();
+      return [...defaults];
+    }
+    return snapshot.docs.map(doc => doc.data());
+  } catch(e) {
+    console.error('Error loading ' + name, e);
+    return [...defaults];
+  }
 }
 
-function saveData(data) {
+async function fbLoadSettings(defaults) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch(e) {}
+    const doc = await db.collection(COLLECTIONS.costosFijos).doc('config').get();
+    if (!doc.exists) {
+      await db.collection(COLLECTIONS.costosFijos).doc('config').set(defaults);
+      return { ...defaults };
+    }
+    return doc.data();
+  } catch(e) {
+    console.error('Error loading settings', e);
+    return { ...defaults };
+  }
+}
+
+async function fbSaveItem(collection, item) {
+  try {
+    await db.collection(collection).doc(String(item.id)).set(item);
+  } catch(e) { console.error('Error saving', e); }
+}
+
+async function fbDeleteItem(collection, id) {
+  try {
+    await db.collection(collection).doc(String(id)).delete();
+  } catch(e) { console.error('Error deleting', e); }
+}
+
+async function fbSaveSettings(data) {
+  try {
+    await db.collection(COLLECTIONS.costosFijos).doc('config').set(data);
+  } catch(e) { console.error('Error saving settings', e); }
+}
+
+async function fbResetAll(defaults) {
+  // Delete all docs in each collection and re-seed
+  for (const col of [COLLECTIONS.productos, COLLECTIONS.ceras, COLLECTIONS.fragancias, COLLECTIONS.envases, COLLECTIONS.moldes]) {
+    const snapshot = await db.collection(col).get();
+    const batch = db.batch();
+    snapshot.docs.forEach(doc => batch.delete(doc.ref));
+    await batch.commit();
+  }
 }
 
 // ═══════════════════════════════════════════
@@ -1359,24 +1430,48 @@ function MaterialesPage({ ceras, setCeras, fragancias, setFragancias, envases, s
 // MAIN APP
 // ═══════════════════════════════════════════
 function App() {
-  // Load from localStorage or defaults
-  const saved = loadData();
-
-  const [productos, setProductos] = useState(saved?.productos || DEFAULT_PRODUCTOS);
-  const [ceras, setCeras] = useState(saved?.ceras || DEFAULT_CERAS);
-  const [fragancias, setFragancias] = useState(saved?.fragancias || DEFAULT_FRAGANCIAS);
-  const [envases, setEnvases] = useState(saved?.envases || DEFAULT_ENVASES);
-  const [moldes, setMoldes] = useState(saved?.moldes || DEFAULT_MOLDES);
-  const [costosFijos, setCostosFijos] = useState(saved?.costosFijos || DEFAULT_CF);
+  const [productos, setProductos] = useState(DEFAULT_PRODUCTOS);
+  const [ceras, setCeras] = useState(DEFAULT_CERAS);
+  const [fragancias, setFragancias] = useState(DEFAULT_FRAGANCIAS);
+  const [envases, setEnvases] = useState(DEFAULT_ENVASES);
+  const [moldes, setMoldes] = useState(DEFAULT_MOLDES);
+  const [costosFijos, setCostosFijos] = useState(DEFAULT_CF);
   const [page, setPage] = useState('productos');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [editingProduct, setEditingProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  // Auto-save
+  // Track if initial load is done to avoid saving defaults back to Firebase
+  const initialLoadDone = useRef(false);
+
+  // Load all data from Firebase on first render
   useEffect(() => {
-    saveData({ productos, ceras, fragancias, envases, moldes, costosFijos });
-  }, [productos, ceras, fragancias, envases, moldes, costosFijos]);
+    async function loadAll() {
+      setLoading(true);
+      try {
+        const [p, c, f, e, m, cf] = await Promise.all([
+          fbLoadCollection(COLLECTIONS.productos, DEFAULT_PRODUCTOS),
+          fbLoadCollection(COLLECTIONS.ceras, DEFAULT_CERAS),
+          fbLoadCollection(COLLECTIONS.fragancias, DEFAULT_FRAGANCIAS),
+          fbLoadCollection(COLLECTIONS.envases, DEFAULT_ENVASES),
+          fbLoadCollection(COLLECTIONS.moldes, DEFAULT_MOLDES),
+          fbLoadSettings(DEFAULT_CF),
+        ]);
+        setProductos(p);
+        setCeras(c);
+        setFragancias(f);
+        setEnvases(e);
+        setMoldes(m);
+        setCostosFijos(cf);
+      } catch(err) {
+        console.error('Error cargando datos:', err);
+      }
+      setLoading(false);
+      initialLoadDone.current = true;
+    }
+    loadAll();
+  }, []);
 
   const showToast = (message, type = 'success') => setToast({ message, type });
 
@@ -1388,8 +1483,91 @@ function App() {
     setSidebarOpen(false);
   };
 
+  // ── Wrapped setters that also save to Firebase ──
+  const updateProductos = (updater) => {
+    setProductos(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      // Find what changed and save to Firebase
+      if (initialLoadDone.current) {
+        // Save all products (find added/updated, delete removed)
+        const prevIds = new Set(prev.map(p => p.id));
+        const nextIds = new Set(next.map(p => p.id));
+        next.forEach(p => fbSaveItem(COLLECTIONS.productos, p));
+        prev.filter(p => !nextIds.has(p.id)).forEach(p => fbDeleteItem(COLLECTIONS.productos, p.id));
+      }
+      return next;
+    });
+  };
+
+  const updateCeras = (updater) => {
+    setCeras(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (initialLoadDone.current) {
+        const nextIds = new Set(next.map(i => i.id));
+        next.forEach(i => fbSaveItem(COLLECTIONS.ceras, i));
+        prev.filter(i => !nextIds.has(i.id)).forEach(i => fbDeleteItem(COLLECTIONS.ceras, i.id));
+      }
+      return next;
+    });
+  };
+
+  const updateFragancias = (updater) => {
+    setFragancias(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (initialLoadDone.current) {
+        const nextIds = new Set(next.map(i => i.id));
+        next.forEach(i => fbSaveItem(COLLECTIONS.fragancias, i));
+        prev.filter(i => !nextIds.has(i.id)).forEach(i => fbDeleteItem(COLLECTIONS.fragancias, i.id));
+      }
+      return next;
+    });
+  };
+
+  const updateEnvases = (updater) => {
+    setEnvases(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (initialLoadDone.current) {
+        const nextIds = new Set(next.map(i => i.id));
+        next.forEach(i => fbSaveItem(COLLECTIONS.envases, i));
+        prev.filter(i => !nextIds.has(i.id)).forEach(i => fbDeleteItem(COLLECTIONS.envases, i.id));
+      }
+      return next;
+    });
+  };
+
+  const updateMoldes = (updater) => {
+    setMoldes(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (initialLoadDone.current) {
+        const nextIds = new Set(next.map(i => i.id));
+        next.forEach(i => fbSaveItem(COLLECTIONS.moldes, i));
+        prev.filter(i => !nextIds.has(i.id)).forEach(i => fbDeleteItem(COLLECTIONS.moldes, i.id));
+      }
+      return next;
+    });
+  };
+
+  const updateCostosFijos = (updater) => {
+    setCostosFijos(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (initialLoadDone.current) {
+        fbSaveSettings(next);
+      }
+      return next;
+    });
+  };
+
   const resetData = () => {
     if (confirm('¿Restaurar todos los datos a los valores originales? Se perderán los cambios.')) {
+      fbResetAll().then(() => {
+        // Re-seed defaults
+        DEFAULT_PRODUCTOS.forEach(p => fbSaveItem(COLLECTIONS.productos, p));
+        DEFAULT_CERAS.forEach(i => fbSaveItem(COLLECTIONS.ceras, i));
+        DEFAULT_FRAGANCIAS.forEach(i => fbSaveItem(COLLECTIONS.fragancias, i));
+        DEFAULT_ENVASES.forEach(i => fbSaveItem(COLLECTIONS.envases, i));
+        DEFAULT_MOLDES.forEach(i => fbSaveItem(COLLECTIONS.moldes, i));
+        fbSaveSettings(DEFAULT_CF);
+      });
       setProductos(DEFAULT_PRODUCTOS);
       setCeras(DEFAULT_CERAS);
       setFragancias(DEFAULT_FRAGANCIAS);
@@ -1460,12 +1638,13 @@ function App() {
           </div>
         </div>
         <div className="page-content">
-          {page === 'dashboard' && <DashboardPage productos={productos} costosFijos={costosFijos}/>}
-          {page === 'productos' && <ProductosPage productos={productos} setProductos={setProductos} showToast={showToast} onNavigate={nav} onEditProduct={editProductInCalc}/>}
-          {page === 'calculadora' && <CalculadoraPage ceras={ceras} fragancias={fragancias} envases={envases} moldes={moldes} costosFijos={costosFijos} setProductos={setProductos} showToast={showToast} editingProduct={editingProduct} onClearEditing={() => setEditingProduct(null)}/>}
-          {page === 'materiales' && <MaterialesPage ceras={ceras} setCeras={setCeras} fragancias={fragancias} setFragancias={setFragancias} envases={envases} setEnvases={setEnvases} moldes={moldes} setMoldes={setMoldes} showToast={showToast}/>}
-          {page === 'costosfijos' && <CostosFijosPage costosFijos={costosFijos} setCostosFijos={setCostosFijos} productos={productos}/>}
-          {page === 'comparador' && <ComparadorPage productos={productos}/>}
+          {loading && <div style={{textAlign:'center',padding:60}}><div style={{fontSize:'1.2rem',fontWeight:700,color:'var(--brown)'}}>Cargando datos...</div><p className="text-muted mt-1">Conectando con la base de datos</p></div>}
+          {!loading && page === 'dashboard' && <DashboardPage productos={productos} costosFijos={costosFijos}/>}
+          {!loading && page === 'productos' && <ProductosPage productos={productos} setProductos={updateProductos} showToast={showToast} onNavigate={nav} onEditProduct={editProductInCalc}/>}
+          {!loading && page === 'calculadora' && <CalculadoraPage ceras={ceras} fragancias={fragancias} envases={envases} moldes={moldes} costosFijos={costosFijos} setProductos={updateProductos} showToast={showToast} editingProduct={editingProduct} onClearEditing={() => setEditingProduct(null)}/>}
+          {!loading && page === 'materiales' && <MaterialesPage ceras={ceras} setCeras={updateCeras} fragancias={fragancias} setFragancias={updateFragancias} envases={envases} setEnvases={updateEnvases} moldes={moldes} setMoldes={updateMoldes} showToast={showToast}/>}
+          {!loading && page === 'costosfijos' && <CostosFijosPage costosFijos={costosFijos} setCostosFijos={updateCostosFijos} productos={productos}/>}
+          {!loading && page === 'comparador' && <ComparadorPage productos={productos}/>}
         </div>
       </div>
 
