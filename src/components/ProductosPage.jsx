@@ -5,7 +5,7 @@ import SearchBar from './SearchBar'
 import ExportButtons from './ExportButtons'
 import { exportToExcel, exportToPDF } from '../hooks/useExport'
 
-export default function ProductosPage({ productos, setProductos, showToast, onNavigate, onEditProduct }) {
+export default function ProductosPage({ productos, onDelete, showToast, onNavigate, onEditProduct }) {
   const [filter, setFilter] = useState('todos')
   const [search, setSearch] = useState('')
 
@@ -19,10 +19,7 @@ export default function ProductosPage({ productos, setProductos, showToast, onNa
   }, [productos, filter, search])
 
   const handleDelete = (id) => {
-    if (confirm('Eliminar este producto?')) {
-      setProductos(prev => prev.filter(p => p.id !== id))
-      showToast('Producto eliminado', 'success')
-    }
+    if (confirm('¿Eliminar este producto?')) onDelete(id)
   }
 
   const handleExportExcel = () => {
@@ -99,7 +96,10 @@ export default function ProductosPage({ productos, setProductos, showToast, onNa
                 return (
                   <tr key={p.id}>
                     <td style={{ color: 'var(--text-muted)', fontSize: '.78rem' }}>{i + 1}</td>
-                    <td><b>{p.nombre}</b></td>
+                    <td>
+                      <b>{p.nombre}</b>
+                      {p.heredado && <div className="text-muted" style={{ fontSize: '.72rem' }} title="Costo ingresado a mano: no se actualiza con los precios. Edítalo para asignarle materiales.">Sin receta · costo manual</div>}
+                    </td>
                     <td><span className={`badge badge-${p.tipo === 'vela' ? 'vela' : 'bouquet'}`}>{p.tipo === 'vela' ? 'Vela' : 'Bouquet'}</span></td>
                     <td className="num">{fmt(p.cv)}</td>
                     <td className="num">{fmt(p.cf)}</td>

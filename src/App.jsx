@@ -1,8 +1,6 @@
-import { useState, useEffect, useRef } from 'react'
-import { onAuthStateChanged, signOut } from 'firebase/auth'
-import { auth, ALLOWED_EMAILS, COLLECTIONS } from './firebase'
-import { DEFAULT_PRODUCTOS, DEFAULT_CERAS, DEFAULT_FRAGANCIAS, DEFAULT_ENVASES, DEFAULT_MOLDES, DEFAULT_CF } from './data/defaults'
-import { fbLoadCollection, fbLoadSettings, fbSaveItem, fbDeleteItem, fbSaveSettings, fbResetAll } from './hooks/useFirestore'
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { api } from './api'
+import { costosProducto } from './utils'
 import { useTheme } from './hooks/useTheme'
 import {
   LayoutDashboard, Package, Calculator, Layers, Settings, BarChart3,
@@ -23,18 +21,17 @@ function App() {
   const [authLoading, setAuthLoading] = useState(true)
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      if (u && ALLOWED_EMAILS.includes(u.email.toLowerCase())) {
-        setUser(u)
-      } else {
-        setUser(null)
-      }
-      setAuthLoading(false)
-    })
-    return () => unsub()
+    api.get('/auth/me')
+      .then(({ user }) => setUser(user))
+      .catch(() => setUser(null))
+      .finally(() => setAuthLoading(false))
   }, [])
 
-  const handleLogout = () => { signOut(auth); setUser(null) }
+  const handleLogout = async () => {
+    await api.post('/auth/logout').catch(() => {})
+    window.google?.accounts.id.disableAutoSelect()
+    setUser(null)
+  }
 
   if (authLoading) {
     return (
@@ -53,93 +50,127 @@ function App() {
 
   if (!user) return <LoginPage onLogin={setUser} />
 
-  return <MainApp user={user} onLogout={handleLogout} />
+  return <MainApp user={user} onLogout={handleLogout} onSessionExpired={() => setUser(null)} />
 }
 
-function MainApp({ user, onLogout }) {
+function MainApp({ user, onLogout, onSessionExpired }) {
   const { theme, toggle: toggleTheme } = useTheme()
-  const [productos, setProductos] = useState(DEFAULT_PRODUCTOS)
-  const [ceras, setCeras] = useState(DEFAULT_CERAS)
-  const [fragancias, setFragancias] = useState(DEFAULT_FRAGANCIAS)
-  const [envases, setEnvases] = useState(DEFAULT_ENVASES)
-  const [moldes, setMoldes] = useState(DEFAULT_MOLDES)
-  const [costosFijos, setCostosFijos] = useState(DEFAULT_CF)
+  const [materiales, setMateriales] = useState([])
+  const [productos, setProductos] = useState([])
+  const [costosFijos, setCostosFijos] = useState(null)
   const [page, setPage] = useState('productos')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [toast, setToast] = useState(null)
   const [editingProduct, setEditingProduct] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
 
-  const initialLoadDone = useRef(false)
+  // Guardado diferido de costos fijos: se envía 600 ms después de la última tecla
+  const cfSaveTimer = useRef(null)
 
-  useEffect(() => {
-    async function loadAll() {
-      setLoading(true)
-      try {
-        const [p, c, f, e, m, cf] = await Promise.all([
-          fbLoadCollection(COLLECTIONS.productos, DEFAULT_PRODUCTOS),
-          fbLoadCollection(COLLECTIONS.ceras, DEFAULT_CERAS),
-          fbLoadCollection(COLLECTIONS.fragancias, DEFAULT_FRAGANCIAS),
-          fbLoadCollection(COLLECTIONS.envases, DEFAULT_ENVASES),
-          fbLoadCollection(COLLECTIONS.moldes, DEFAULT_MOLDES),
-          fbLoadSettings(DEFAULT_CF),
-        ])
-        setProductos(p); setCeras(c); setFragancias(f); setEnvases(e); setMoldes(m); setCostosFijos(cf)
-      } catch (err) {
-        console.error('Error cargando datos:', err)
-      }
-      setLoading(false)
-      initialLoadDone.current = true
-    }
-    loadAll()
+  const reload = useCallback(async () => {
+    const [m, p, cf] = await Promise.all([api.get('/materiales'), api.get('/productos'), api.get('/costos-fijos')])
+    setMateriales(m)
+    setProductos(p)
+    if (!cfSaveTimer.current) setCostosFijos(cf)
   }, [])
 
+  const loadAll = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      await reload()
+    } catch (err) {
+      if (err.status === 401) return onSessionExpired()
+      setLoadError(err.message)
+    }
+    setLoading(false)
+  }, [reload, onSessionExpired])
+
+  useEffect(() => { loadAll() }, [])
+
+  // Trae los cambios del otro usuario al volver a la pestaña
+  useEffect(() => {
+    const onFocus = () => { reload().catch(() => {}) }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [reload])
+
   const showToast = (message, type = 'success') => setToast({ message, type })
+  const closeToast = useCallback(() => setToast(null), [])
   const nav = (p) => { setPage(p); setSidebarOpen(false) }
   const editProductInCalc = (product) => { setEditingProduct(product); setPage('calculadora'); setSidebarOpen(false) }
 
-  const makeUpdater = (setter, collection) => (updater) => {
-    setter(prev => {
-      const next = typeof updater === 'function' ? updater(prev) : updater
-      if (initialLoadDone.current) {
-        const nextIds = new Set(next.map(i => i.id))
-        next.forEach(i => fbSaveItem(collection, i))
-        prev.filter(i => !nextIds.has(i.id)).forEach(i => fbDeleteItem(collection, i.id))
-      }
-      return next
-    })
-  }
-
-  const updateProductos = makeUpdater(setProductos, COLLECTIONS.productos)
-  const updateCeras = makeUpdater(setCeras, COLLECTIONS.ceras)
-  const updateFragancias = makeUpdater(setFragancias, COLLECTIONS.fragancias)
-  const updateEnvases = makeUpdater(setEnvases, COLLECTIONS.envases)
-  const updateMoldes = makeUpdater(setMoldes, COLLECTIONS.moldes)
-
-  const updateCostosFijos = (updater) => {
-    setCostosFijos(prev => {
-      const next = typeof updater === 'function' ? updater(prev) : updater
-      if (initialLoadDone.current) fbSaveSettings(next)
-      return next
-    })
-  }
-
-  const resetData = () => {
-    if (confirm('Restaurar todos los datos a los valores originales? Se perderan los cambios.')) {
-      fbResetAll().then(() => {
-        DEFAULT_PRODUCTOS.forEach(p => fbSaveItem(COLLECTIONS.productos, p))
-        DEFAULT_CERAS.forEach(i => fbSaveItem(COLLECTIONS.ceras, i))
-        DEFAULT_FRAGANCIAS.forEach(i => fbSaveItem(COLLECTIONS.fragancias, i))
-        DEFAULT_ENVASES.forEach(i => fbSaveItem(COLLECTIONS.envases, i))
-        DEFAULT_MOLDES.forEach(i => fbSaveItem(COLLECTIONS.moldes, i))
-        fbSaveSettings(DEFAULT_CF)
-      })
-      setProductos(DEFAULT_PRODUCTOS); setCeras(DEFAULT_CERAS)
-      setFragancias(DEFAULT_FRAGANCIAS); setEnvases(DEFAULT_ENVASES)
-      setMoldes(DEFAULT_MOLDES); setCostosFijos(DEFAULT_CF)
-      showToast('Datos restaurados', 'success')
+  // Ejecuta una escritura en el servidor. Devuelve true si se guardó.
+  // En un conflicto (409) o registro borrado (404) recarga los datos del servidor.
+  const mutate = async (fn, okMessage) => {
+    try {
+      await fn()
+      if (okMessage) showToast(okMessage, 'success')
+      return true
+    } catch (err) {
+      if (err.status === 401) { onSessionExpired(); return false }
+      showToast(err.message, 'error')
+      if (err.status === 409 || err.status === 404) reload().catch(() => {})
+      return false
     }
   }
+
+  const upsert = (list, row) => list.some(i => i.id === row.id) ? list.map(i => i.id === row.id ? row : i) : [...list, row]
+
+  const saveMaterial = (item, okMessage) => mutate(async () => {
+    const body = { tipo: item.tipo, nombre: item.nombre, precio: item.precio, version: item.version }
+    const saved = item.id ? await api.put(`/materiales/${item.id}`, body) : await api.post('/materiales', body)
+    setMateriales(prev => upsert(prev, saved))
+  }, okMessage)
+
+  const deleteMaterial = (id) => mutate(async () => {
+    await api.del(`/materiales/${id}`)
+    setMateriales(prev => prev.filter(i => i.id !== id))
+  }, 'Eliminado')
+
+  const saveProducto = (producto, okMessage) => mutate(async () => {
+    const saved = producto.id ? await api.put(`/productos/${producto.id}`, producto) : await api.post('/productos', producto)
+    setProductos(prev => upsert(prev, saved))
+  }, okMessage)
+
+  const deleteProducto = (id) => mutate(async () => {
+    await api.del(`/productos/${id}`)
+    setProductos(prev => prev.filter(p => p.id !== id))
+  }, 'Producto eliminado')
+
+  const latestCf = useRef(costosFijos)
+  latestCf.current = costosFijos
+  const updateCostosFijos = (updater) => {
+    const next = typeof updater === 'function' ? updater(latestCf.current) : updater
+    latestCf.current = next
+    setCostosFijos(next)
+    clearTimeout(cfSaveTimer.current)
+    cfSaveTimer.current = setTimeout(() => {
+      cfSaveTimer.current = null
+      mutate(() => api.put('/costos-fijos', next))
+    }, 600)
+  }
+
+  const resetData = async () => {
+    if (!confirm('¿Restaurar todos los datos a los valores originales? Se perderán los cambios.')) return
+    await mutate(async () => {
+      await api.post('/reset')
+      await reload()
+    }, 'Datos restaurados')
+  }
+
+  const materialesById = useMemo(() => new Map(materiales.map(m => [m.id, m])), [materiales])
+  const porTipo = useMemo(() => {
+    const out = { cera: [], fragancia: [], envase: [], molde: [] }
+    materiales.forEach(m => out[m.tipo]?.push(m))
+    return out
+  }, [materiales])
+
+  // Los costos se calculan siempre con los precios actuales de materiales y costos fijos
+  const productosConCosto = useMemo(() => (
+    costosFijos ? productos.map(p => ({ ...p, ...costosProducto(p, materialesById, costosFijos) })) : []
+  ), [productos, materialesById, costosFijos])
 
   const pages = {
     dashboard: { title: 'Dashboard', icon: LayoutDashboard },
@@ -181,8 +212,8 @@ function MainApp({ user, onLogout }) {
         </nav>
         <div className="sidebar-footer" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {user.photoURL && <img src={user.photoURL} style={{ width: 28, height: 28, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.2)' }} alt="" />}
-            <span style={{ fontSize: '.75rem', opacity: .7, flex: 1 }}>{user.displayName || user.email}</span>
+            {user.picture && <img src={user.picture} style={{ width: 28, height: 28, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.2)' }} alt="" />}
+            <span style={{ fontSize: '.75rem', opacity: .7, flex: 1 }}>{user.name || user.email}</span>
           </div>
           <button onClick={onLogout} style={{
             background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.1)',
@@ -221,16 +252,25 @@ function MainApp({ user, onLogout }) {
               <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
             </div>
           )}
-          {!loading && page === 'dashboard' && <DashboardPage productos={productos} costosFijos={costosFijos} />}
-          {!loading && page === 'productos' && <ProductosPage productos={productos} setProductos={updateProductos} showToast={showToast} onNavigate={nav} onEditProduct={editProductInCalc} />}
-          {!loading && page === 'calculadora' && <CalculadoraPage ceras={ceras} fragancias={fragancias} envases={envases} moldes={moldes} costosFijos={costosFijos} setProductos={updateProductos} showToast={showToast} editingProduct={editingProduct} onClearEditing={() => setEditingProduct(null)} />}
-          {!loading && page === 'materiales' && <MaterialesPage ceras={ceras} setCeras={updateCeras} fragancias={fragancias} setFragancias={updateFragancias} envases={envases} setEnvases={updateEnvases} moldes={moldes} setMoldes={updateMoldes} showToast={showToast} />}
-          {!loading && page === 'costosfijos' && <CostosFijosPage costosFijos={costosFijos} setCostosFijos={updateCostosFijos} />}
-          {!loading && page === 'comparador' && <ComparadorPage productos={productos} showToast={showToast} />}
+          {!loading && loadError && (
+            <div style={{ textAlign: 'center', padding: 80 }}>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>No se pudieron cargar los datos</div>
+              <p className="text-muted mt-1 mb-2">{loadError}</p>
+              <button className="btn btn-primary" onClick={loadAll}>Reintentar</button>
+            </div>
+          )}
+          {!loading && !loadError && costosFijos && <>
+            {page === 'dashboard' && <DashboardPage productos={productosConCosto} costosFijos={costosFijos} />}
+            {page === 'productos' && <ProductosPage productos={productosConCosto} onDelete={deleteProducto} showToast={showToast} onNavigate={nav} onEditProduct={editProductInCalc} />}
+            {page === 'calculadora' && <CalculadoraPage ceras={porTipo.cera} fragancias={porTipo.fragancia} envases={porTipo.envase} moldes={porTipo.molde} materialesById={materialesById} costosFijos={costosFijos} onSave={saveProducto} showToast={showToast} editingProduct={editingProduct} onClearEditing={() => setEditingProduct(null)} />}
+            {page === 'materiales' && <MaterialesPage porTipo={porTipo} onSave={saveMaterial} onDelete={deleteMaterial} />}
+            {page === 'costosfijos' && <CostosFijosPage costosFijos={costosFijos} setCostosFijos={updateCostosFijos} />}
+            {page === 'comparador' && <ComparadorPage productos={productosConCosto} showToast={showToast} />}
+          </>}
         </div>
       </div>
 
-      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+      {toast && <Toast message={toast.message} type={toast.type} onClose={closeToast} />}
       {sidebarOpen && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', backdropFilter: 'blur(2px)', zIndex: 99 }} onClick={() => setSidebarOpen(false)} />}
     </>
   )

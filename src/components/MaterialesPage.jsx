@@ -1,55 +1,40 @@
 import { useState } from 'react'
 import { Plus, Edit3, Trash2, Save } from 'lucide-react'
-import { fmt, nextId } from '../utils'
+import { fmt } from '../utils'
 import Modal from './Modal'
 import SearchBar from './SearchBar'
 
-export default function MaterialesPage({ ceras, setCeras, fragancias, setFragancias, envases, setEnvases, moldes, setMoldes, showToast }) {
-  const [tab, setTab] = useState('ceras')
+export default function MaterialesPage({ porTipo, onSave, onDelete }) {
+  const [tab, setTab] = useState('cera')
   const [editing, setEditing] = useState(null)
-  const [showModal, setShowModal] = useState(false)
   const [search, setSearch] = useState('')
 
   const tabs = [
-    { key: 'ceras', label: 'Ceras', singular: 'Cera', items: ceras, setItems: setCeras, fields: [{ key: 'nombre', label: 'Nombre de la cera', type: 'text' }, { key: 'precio_gramo', label: 'Precio por gramo (COP)', type: 'number' }] },
-    { key: 'fragancias', label: 'Fragancias', singular: 'Fragancia', items: fragancias, setItems: setFragancias, fields: [{ key: 'nombre', label: 'Nombre de la fragancia', type: 'text' }, { key: 'precio_gramo', label: 'Precio por gramo (COP)', type: 'number' }] },
-    { key: 'envases', label: 'Envases', singular: 'Envase', items: envases, setItems: setEnvases, fields: [{ key: 'nombre', label: 'Nombre del envase', type: 'text' }, { key: 'precio', label: 'Precio del envase (COP)', type: 'number' }] },
-    { key: 'moldes', label: 'Moldes', singular: 'Molde', items: moldes, setItems: setMoldes, fields: [{ key: 'nombre', label: 'Nombre del molde', type: 'text' }, { key: 'valor', label: 'Valor por vela (COP)', type: 'number' }] },
+    { key: 'cera', label: 'Ceras', singular: 'Cera', nombreLabel: 'Nombre de la cera', precioLabel: 'Precio por gramo (COP)' },
+    { key: 'fragancia', label: 'Fragancias', singular: 'Fragancia', nombreLabel: 'Nombre de la fragancia', precioLabel: 'Precio por gramo (COP)' },
+    { key: 'envase', label: 'Envases', singular: 'Envase', nombreLabel: 'Nombre del envase', precioLabel: 'Precio del envase (COP)' },
+    { key: 'molde', label: 'Moldes', singular: 'Molde', nombreLabel: 'Nombre del molde', precioLabel: 'Valor por vela (COP)' },
   ]
 
   const current = tabs.find(t => t.key === tab)
-  const valueKey = current.fields[1].key
+  const items = porTipo[tab]
+  const fields = [{ key: 'nombre', label: current.nombreLabel, type: 'text' }, { key: 'precio', label: current.precioLabel, type: 'number' }]
 
   const filteredItems = search.trim()
-    ? current.items.filter(item => item.nombre.toLowerCase().includes(search.toLowerCase()))
-    : current.items
+    ? items.filter(item => item.nombre.toLowerCase().includes(search.toLowerCase()))
+    : items
 
-  const openNew = () => {
-    const obj = { id: 0 }
-    current.fields.forEach(f => obj[f.key] = f.type === 'number' ? 0 : '')
-    setEditing(obj)
-    setShowModal(true)
-  }
+  const openNew = () => setEditing({ tipo: tab, nombre: '', precio: 0 })
+  const openEdit = (item) => setEditing({ ...item })
 
-  const openEdit = (item) => { setEditing({ ...item }); setShowModal(true) }
-
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!editing.nombre || !editing.nombre.trim()) return
-    if (editing.id === 0) {
-      current.setItems(prev => [...prev, { ...editing, id: nextId(prev) }])
-      showToast(`${current.singular} "${editing.nombre}" creada`, 'success')
-    } else {
-      current.setItems(prev => prev.map(i => i.id === editing.id ? editing : i))
-      showToast(`${current.singular} "${editing.nombre}" actualizada`, 'success')
-    }
-    setShowModal(false)
+    const ok = await onSave(editing, `${current.singular} "${editing.nombre}" ${editing.id ? 'actualizada' : 'creada'}`)
+    if (ok) setEditing(null)
   }
 
   const handleDelete = (id) => {
-    if (confirm('Eliminar este elemento?')) {
-      current.setItems(prev => prev.filter(i => i.id !== id))
-      showToast('Eliminado', 'success')
-    }
+    if (confirm('¿Eliminar este elemento?')) onDelete(id)
   }
 
   return (
@@ -61,7 +46,7 @@ export default function MaterialesPage({ ceras, setCeras, fragancias, setFraganc
             <div className="filter-row" style={{ marginLeft: 12 }}>
               {tabs.map(t => (
                 <button key={t.key} className={`filter-btn ${tab === t.key ? 'active' : ''}`} onClick={() => { setTab(t.key); setSearch('') }}>
-                  {t.label} ({t.items.length})
+                  {t.label} ({porTipo[t.key].length})
                 </button>
               ))}
             </div>
@@ -78,7 +63,7 @@ export default function MaterialesPage({ ceras, setCeras, fragancias, setFraganc
             <thead><tr>
               <th>#</th>
               <th>Nombre</th>
-              <th className="num">{current.fields[1].label}</th>
+              <th className="num">{current.precioLabel}</th>
               <th style={{ width: 90, textAlign: 'center' }}>Acciones</th>
             </tr></thead>
             <tbody>
@@ -91,7 +76,7 @@ export default function MaterialesPage({ ceras, setCeras, fragancias, setFraganc
                 <tr key={item.id}>
                   <td style={{ color: 'var(--text-muted)', fontSize: '.78rem' }}>{i + 1}</td>
                   <td><b>{item.nombre}</b></td>
-                  <td className="num money">{fmt(item[valueKey])}</td>
+                  <td className="num money">{fmt(item.precio)}</td>
                   <td style={{ textAlign: 'center' }}>
                     <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
                       <button className="btn-icon" onClick={() => openEdit(item)}><Edit3 size={15} /></button>
@@ -105,17 +90,17 @@ export default function MaterialesPage({ ceras, setCeras, fragancias, setFraganc
         </div>
       </div>
 
-      {showModal && editing && (
+      {editing && (
         <Modal
-          title={editing.id === 0 ? `Nueva ${current.singular}` : `Editar ${current.singular}: ${editing.nombre || ''}`}
-          onClose={() => setShowModal(false)}
+          title={!editing.id ? `Nueva ${current.singular}` : `Editar ${current.singular}: ${editing.nombre || ''}`}
+          onClose={() => setEditing(null)}
           footer={<>
-            <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancelar</button>
-            <button className="btn btn-primary" onClick={handleSave}><Save size={16} /> {editing.id === 0 ? `Guardar` : 'Actualizar'}</button>
+            <button className="btn btn-secondary" onClick={() => setEditing(null)}>Cancelar</button>
+            <button className="btn btn-primary" onClick={handleSave}><Save size={16} /> {!editing.id ? `Guardar` : 'Actualizar'}</button>
           </>}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {current.fields.map(f => (
+            {fields.map(f => (
               <div className="form-group" key={f.key}>
                 <label>{f.label}</label>
                 <input className="form-input" type={f.type} value={editing[f.key]}

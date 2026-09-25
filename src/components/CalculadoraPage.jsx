@@ -1,91 +1,54 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Save, RotateCcw } from 'lucide-react'
-import { fmt, getCostoHora, getDeprHora, nextId } from '../utils'
+import { fmt, calcularReceta, DECORACION } from '../utils'
 
-export default function CalculadoraPage({ ceras, fragancias, envases, moldes, costosFijos, setProductos, showToast, editingProduct, onClearEditing }) {
-  const emptyForm = {
-    nombre: '', tipo: 'vela', ceraIdx: '', fragIdx: '', envIdx: '', moldeIdx: '',
-    peso: 100, esencia: 8, vph: 5,
-    colorante: 100, pabilo: 300, sticker: 500, tarjeta: 500, cinta: 300, otros: 0,
-  }
+const emptyForm = {
+  nombre: '', tipo: 'vela', cera_id: '', fragancia_id: '', envase_id: '', molde_id: '',
+  peso: 100, esencia: 8, vph: 5,
+  colorante: 100, pabilo: 300, sticker: 500, tarjeta: 500, cinta: 300, otros: 0,
+}
 
-  const findIdx = (arr, id) => { const i = arr.findIndex(x => x.id === id); return i >= 0 ? String(i) : '' }
-
+export default function CalculadoraPage({ ceras, fragancias, envases, moldes, materialesById, costosFijos, onSave, showToast, editingProduct, onClearEditing }) {
   const [form, setForm] = useState(emptyForm)
-  const [editId, setEditId] = useState(null)
-  const [result, setResult] = useState(null)
+  const [editing, setEditing] = useState(null)
   const [customUtil, setCustomUtil] = useState(50)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (editingProduct) {
-      const calc = editingProduct.calc
-      if (calc) {
-        setForm({
-          nombre: editingProduct.nombre || '', tipo: editingProduct.tipo || 'vela',
-          ceraIdx: findIdx(ceras, calc.ceraId), fragIdx: findIdx(fragancias, calc.fragId),
-          envIdx: findIdx(envases, calc.envId), moldeIdx: findIdx(moldes, calc.moldeId),
-          peso: calc.peso || 100, esencia: calc.esencia || 8, vph: calc.vph || 5,
-          colorante: calc.colorante || 0, pabilo: calc.pabilo || 0, sticker: calc.sticker || 0,
-          tarjeta: calc.tarjeta || 0, cinta: calc.cinta || 0, otros: calc.otros || 0,
-        })
-      } else {
-        setForm({ ...emptyForm, nombre: editingProduct.nombre || '', tipo: editingProduct.tipo || 'vela' })
-      }
-      setEditId(editingProduct.id)
+    if (!editingProduct) return
+    const p = editingProduct
+    if (p.heredado) {
+      setForm({ ...emptyForm, nombre: p.nombre, tipo: p.tipo })
+    } else {
+      const f = { nombre: p.nombre, tipo: p.tipo, peso: p.peso, esencia: p.esencia, vph: p.vph }
+      ;['cera_id', 'fragancia_id', 'envase_id', 'molde_id'].forEach(k => { f[k] = String(p[k]) })
+      DECORACION.forEach(k => { f[k] = p[k] })
+      setForm(f)
     }
+    setEditing(p)
   }, [editingProduct])
 
-  const calcular = () => {
-    const { ceraIdx, fragIdx, envIdx, moldeIdx, peso, esencia, vph } = form
-    if (ceraIdx === '' || fragIdx === '' || envIdx === '' || moldeIdx === '') return null
-    const cera = ceras[+ceraIdx], frag = fragancias[+fragIdx], envase = envases[+envIdx], molde = moldes[+moldeIdx]
-    if (!cera || !frag || !envase || !molde) return null
-    const cCera = cera.precio_gramo * peso
-    const cAroma = frag.precio_gramo * (peso * (esencia / 100))
-    const cEnvase = envase.precio
-    const cDeco = form.colorante + form.pabilo + form.sticker + form.tarjeta + form.cinta + form.otros
-    const cMolde = molde.valor
-    const cv = cCera + cAroma + cEnvase + cDeco + cMolde
-    const depr = getDeprHora(costosFijos)
-    const mo = getCostoHora(costosFijos) / vph
-    const cf = depr + mo
-    const cdv = cv + cf
-    return { cCera, cAroma, cEnvase, cDeco, cMolde, cv, depr, mo, cf, cdv }
+  const receta = {
+    ...form,
+    cera_id: +form.cera_id, fragancia_id: +form.fragancia_id, envase_id: +form.envase_id, molde_id: +form.molde_id,
   }
-
-  useEffect(() => { setResult(calcular()) }, [form, ceras, fragancias, envases, moldes, costosFijos])
+  const result = useMemo(() => calcularReceta(receta, materialesById, costosFijos), [form, materialesById, costosFijos])
 
   const upd = (key, val) => setForm(prev => ({ ...prev, [key]: val }))
 
-  const buildCalcData = () => ({
-    ceraId: form.ceraIdx !== '' ? ceras[+form.ceraIdx]?.id : null,
-    fragId: form.fragIdx !== '' ? fragancias[+form.fragIdx]?.id : null,
-    envId: form.envIdx !== '' ? envases[+form.envIdx]?.id : null,
-    moldeId: form.moldeIdx !== '' ? moldes[+form.moldeIdx]?.id : null,
-    peso: form.peso, esencia: form.esencia, vph: form.vph,
-    colorante: form.colorante, pabilo: form.pabilo, sticker: form.sticker,
-    tarjeta: form.tarjeta, cinta: form.cinta, otros: form.otros,
-  })
-
-  const guardar = () => {
+  const guardar = async () => {
     if (!result) { showToast('Completa todos los campos primero', 'error'); return }
     const nombre = form.nombre.trim() || 'Nuevo Producto'
-    const tipo = form.tipo
-    const calc = buildCalcData()
-    if (editId) {
-      setProductos(prev => prev.map(p => p.id === editId ? { ...p, nombre, tipo, cv: result.cv, cf: result.cf, calc } : p))
-      showToast(`"${nombre}" actualizado`, 'success')
-      setEditId(null)
-      if (onClearEditing) onClearEditing()
-    } else {
-      setProductos(prev => [...prev, { id: nextId(prev), nombre, tipo, cv: result.cv, cf: result.cf, calc }])
-      showToast(`"${nombre}" guardado en el catalogo`, 'success')
-    }
+    const producto = { ...receta, nombre, id: editing?.id, version: editing?.version }
+    setSaving(true)
+    const ok = await onSave(producto, editing ? `"${nombre}" actualizado` : `"${nombre}" guardado en el catálogo`)
+    setSaving(false)
+    if (ok) limpiar()
   }
 
   const limpiar = () => {
     setForm(emptyForm)
-    setEditId(null)
+    setEditing(null)
     if (onClearEditing) onClearEditing()
   }
 
@@ -93,16 +56,16 @@ export default function CalculadoraPage({ ceras, fragancias, envases, moldes, co
     <div>
       <div className="card mb-3">
         <div className="card-header">
-          <h3>{editId ? <>Editando: <span className="text-flame">{form.nombre}</span></> : 'Calculadora de Nuevo Producto'}</h3>
-          {editId && <button className="btn btn-secondary btn-sm" onClick={limpiar}>Cancelar Edicion</button>}
+          <h3>{editing ? <>Editando: <span className="text-flame">{form.nombre}</span></> : 'Calculadora de Nuevo Producto'}</h3>
+          {editing && <button className="btn btn-secondary btn-sm" onClick={limpiar}>Cancelar Edicion</button>}
         </div>
         <div className="card-body">
           <p className="text-muted mb-2">
-            {editId ? 'Modifica los materiales y datos del producto. Los costos se recalculan automaticamente.' : 'Selecciona los materiales, peso y tasa de produccion para calcular costos y precios.'}
+            {editing ? 'Modifica los materiales y datos del producto. Los costos se recalculan automaticamente.' : 'Selecciona los materiales, peso y tasa de produccion para calcular costos y precios.'}
           </p>
-          {editId && editingProduct && !editingProduct.calc && (
+          {editing?.heredado && (
             <div style={{ background: 'rgba(255,183,77,0.1)', border: '1.5px solid #FFB74D', borderRadius: 10, padding: '12px 16px', marginBottom: 16, fontSize: '.84rem', color: '#E65100' }}>
-              Este producto fue creado antes de esta version. Selecciona todos los materiales para recalcular sus costos.
+              Este producto no tiene receta: su costo se ingresó a mano y no cambia con los precios. Selecciona los materiales para que se calcule automáticamente.
             </div>
           )}
           <div className="form-grid" style={{ gap: 16 }}>
@@ -119,30 +82,30 @@ export default function CalculadoraPage({ ceras, fragancias, envases, moldes, co
             </div>
             <div className="form-group">
               <label>Tipo de Cera</label>
-              <select className="form-select" value={form.ceraIdx} onChange={e => upd('ceraIdx', e.target.value)}>
+              <select className="form-select" value={form.cera_id} onChange={e => upd('cera_id', e.target.value)}>
                 <option value="">— Selecciona —</option>
-                {ceras.map((c, i) => <option key={c.id} value={i}>{c.nombre} / {fmt(c.precio_gramo)}/g</option>)}
+                {ceras.map(c => <option key={c.id} value={c.id}>{c.nombre} / {fmt(c.precio)}/g</option>)}
               </select>
             </div>
             <div className="form-group">
               <label>Fragancia / Aroma</label>
-              <select className="form-select" value={form.fragIdx} onChange={e => upd('fragIdx', e.target.value)}>
+              <select className="form-select" value={form.fragancia_id} onChange={e => upd('fragancia_id', e.target.value)}>
                 <option value="">— Selecciona —</option>
-                {fragancias.map((f, i) => <option key={f.id} value={i}>{f.nombre} / {fmt(f.precio_gramo)}/g</option>)}
+                {fragancias.map(f => <option key={f.id} value={f.id}>{f.nombre} / {fmt(f.precio)}/g</option>)}
               </select>
             </div>
             <div className="form-group">
               <label>Envase / Empaque</label>
-              <select className="form-select" value={form.envIdx} onChange={e => upd('envIdx', e.target.value)}>
+              <select className="form-select" value={form.envase_id} onChange={e => upd('envase_id', e.target.value)}>
                 <option value="">— Selecciona —</option>
-                {envases.map((e, i) => <option key={e.id} value={i}>{e.nombre}{e.precio > 0 ? ' / ' + fmt(e.precio) : ' / Gratis'}</option>)}
+                {envases.map(e => <option key={e.id} value={e.id}>{e.nombre}{e.precio > 0 ? ' / ' + fmt(e.precio) : ' / Gratis'}</option>)}
               </select>
             </div>
             <div className="form-group">
               <label>Molde</label>
-              <select className="form-select" value={form.moldeIdx} onChange={e => upd('moldeIdx', e.target.value)}>
+              <select className="form-select" value={form.molde_id} onChange={e => upd('molde_id', e.target.value)}>
                 <option value="">— Selecciona —</option>
-                {moldes.map((m, i) => <option key={m.id} value={i}>{m.nombre}{m.valor > 0 ? ' / ' + fmt(m.valor) + '/u' : ''}</option>)}
+                {moldes.map(m => <option key={m.id} value={m.id}>{m.nombre}{m.precio > 0 ? ' / ' + fmt(m.precio) + '/u' : ''}</option>)}
               </select>
             </div>
             <div className="form-group">
@@ -174,11 +137,11 @@ export default function CalculadoraPage({ ceras, fragancias, envases, moldes, co
           </div>
 
           <div className="mt-2" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button className="btn btn-primary" onClick={guardar}>
-              <Save size={16} /> {editId ? 'Actualizar Producto' : 'Guardar Producto'}
+            <button className="btn btn-primary" onClick={guardar} disabled={saving}>
+              <Save size={16} /> {editing ? 'Actualizar Producto' : 'Guardar Producto'}
             </button>
             <button className="btn btn-secondary" onClick={limpiar}>
-              <RotateCcw size={16} /> {editId ? 'Cancelar' : 'Limpiar'}
+              <RotateCcw size={16} /> {editing ? 'Cancelar' : 'Limpiar'}
             </button>
           </div>
         </div>
